@@ -1,7 +1,7 @@
 name: mimbry
 description: Локальна читацька бібліотека mimbry.
 publish_to: none
-version: 0.3.0+4
+version: 0.3.1+5
 environment:
   sdk: ^3.13.5
 dependencies:
@@ -15,8 +15,8 @@ dependencies:
   cross_file: ^0.3.5+5
   path_provider: ^2.1.6
   supabase_flutter: ^2.18.3
-dev_dependencies:
   http: ^1.6.0
+dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

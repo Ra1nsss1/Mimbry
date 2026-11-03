@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../models/library.dart';
+import '../models/isbn.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
 import 'reading_pages.dart';
+import 'isbn_lookup_page.dart';
 
 class AddBookPage extends StatefulWidget {
   const AddBookPage({super.key});
@@ -37,6 +39,13 @@ class _AddBookPageState extends State<AddBookPage> {
             hintText: 'назва, автор або ISBN у твоїй бібліотеці',
           ),
         ),
+        OutlinedButton.icon(
+          key: const ValueKey('open-isbn-search'),
+          icon: const Icon(Icons.manage_search),
+          label: const Text('знайти за ISBN онлайн'),
+          onPressed: () =>
+              openPage(c, IsbnLookupPage(initialIsbn: tryIsbn(query) ?? '')),
+        ),
         muted(c, 'У ТВОЇЙ БІБЛІОТЕЦІ'),
         if (matches.isEmpty)
           const EmptyState(
@@ -51,7 +60,10 @@ class _AddBookPageState extends State<AddBookPage> {
           onPressed: () async {
             final isbn = await openPage<String>(c, const ScannerPage());
             if (isbn != null && c.mounted) {
-              await openPage(c, BookEditor(isbn: isbn));
+              await openPage(
+                c,
+                IsbnLookupPage(initialIsbn: isbn, autoSearch: true),
+              );
             }
           },
         ),
@@ -62,7 +74,7 @@ class _AddBookPageState extends State<AddBookPage> {
         ),
         muted(
           c,
-          'Каталог працює локально. ISBN зберігається в картці; назву й автора ти вводиш самостійно.',
+          'Онлайн-пошук потребує інтернету. Знайдені дані можна перевірити перед додаванням; ручне заповнення працює без мережі.',
         ),
       ],
     );
@@ -86,13 +98,8 @@ class _ScannerPageState extends State<ScannerPage> {
           onDetect: (capture) {
             if (delivered) return;
             for (final code in capture.barcodes) {
-              final value = (code.rawValue ?? '').replaceAll(
-                RegExp('[^0-9Xx]'),
-                '',
-              );
-              if ((value.length == 13 &&
-                      (value.startsWith('978') || value.startsWith('979'))) ||
-                  value.length == 10) {
+              final value = tryIsbn(code.rawValue ?? '');
+              if (value != null) {
                 delivered = true;
                 Navigator.pop(c, value);
                 break;
@@ -148,8 +155,14 @@ class BookEditor extends StatefulWidget {
     this.title = '',
     this.wishlist = false,
     this.imagePicker,
+    this.suggestion,
+    this.initialCover = '',
+    this.catalogNotice,
   });
   final Book? book;
+  final BookSuggestion? suggestion;
+  final String initialCover;
+  final String? catalogNotice;
   final String isbn, title;
   final bool wishlist;
   final Future<Uint8List?> Function()? imagePicker;
@@ -172,11 +185,15 @@ class _BookEditorState extends State<BookEditor> {
     super.initState();
     final b = widget.book;
     final initial = {
-      'title': b?.title ?? widget.title,
-      'author': b?.author ?? '',
-      'pages': '${b?.pages ?? 300}',
-      'isbn': b?.isbn ?? widget.isbn,
-      'genre': b?.genre ?? '',
+      'title': b?.title ?? widget.suggestion?.title ?? widget.title,
+      'author': b?.author ?? widget.suggestion?.author ?? '',
+      'pages': b != null
+          ? '${b.pages}'
+          : widget.suggestion != null
+          ? '${widget.suggestion!.pages ?? ''}'
+          : '300',
+      'isbn': b?.isbn ?? widget.suggestion?.isbn ?? widget.isbn,
+      'genre': b?.genre ?? widget.suggestion?.genre ?? '',
       'series': b?.series ?? '',
       'number': '${b?.number ?? 1}',
       'total': '${b?.seriesTotal ?? 1}',
@@ -187,7 +204,7 @@ class _BookEditorState extends State<BookEditor> {
     }
     status = b?.status ?? ReadingStatus.want;
     format = b?.format ?? 'палітурка';
-    cover = b?.cover ?? '';
+    cover = b?.cover ?? widget.initialCover;
     wishlist = b?.wishlist ?? widget.wishlist;
     purchased = b?.purchased;
   }
@@ -327,6 +344,16 @@ class _BookEditorState extends State<BookEditor> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (widget.suggestion != null) ...[
+              Text(
+                'Дані з ${widget.suggestion!.source}. Перевір назву, автора й сторінки перед збереженням.',
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (widget.catalogNotice != null) ...[
+              Text(widget.catalogNotice!),
+              const SizedBox(height: 12),
+            ],
             input('title', 'Назва', required: true),
             input('author', 'Автор'),
             Row(
