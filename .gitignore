@@ -33,3 +33,7 @@ ios/Flutter/ephemeral/
 ios/Flutter/Generated.xcconfig
 ios/Flutter/flutter_export_environment.sh
 **/xcuserdata/
+
+# Local account connection config
+/supabase.local.json
+/docs/

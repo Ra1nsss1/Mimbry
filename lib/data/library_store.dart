@@ -10,9 +10,12 @@ import 'cover_files.dart';
 // Єдине джерело даних для всіх екранів. Зміни записуються послідовно,
 // щоб швидкі натискання не перезаписали новішу версію старішою.
 class LibraryStore extends ChangeNotifier {
-  LibraryStore({SharedPreferencesAsync? preferences, CoverFiles? covers})
-    : _prefs = preferences ?? SharedPreferencesAsync(),
-      covers = covers ?? CoverFiles();
+  LibraryStore({
+    SharedPreferencesAsync? preferences,
+    CoverFiles? covers,
+    this.storageKey = key,
+  }) : _prefs = preferences ?? SharedPreferencesAsync(),
+       covers = covers ?? CoverFiles();
   final CoverFiles covers;
   final SharedPreferencesAsync _prefs;
   LibraryData data = LibraryData();
@@ -20,9 +23,10 @@ class LibraryStore extends ChangeNotifier {
   bool loaded = false;
   Future<void> _pending = Future.value();
   static const key = 'mimbry.library.v1';
+  final String storageKey;
   Future<void> load() async {
     try {
-      final source = await _prefs.getString(key);
+      final source = await _prefs.getString(storageKey);
       if (source != null) {
         final restored = LibraryData.fromJson(
           jsonDecode(source) as Map<String, dynamic>,
@@ -45,7 +49,7 @@ class LibraryStore extends ChangeNotifier {
     final snapshot = jsonEncode(data.toJson());
     _pending = _pending.then((_) async {
       try {
-        await _prefs.setString(key, snapshot);
+        await _prefs.setString(storageKey, snapshot);
         error = null;
       } catch (e) {
         error = 'Зміни ще не збережено на телефоні: $e';

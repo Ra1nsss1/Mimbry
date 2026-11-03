@@ -7,6 +7,7 @@ import '../widgets/library_scope.dart';
 import '../theme/app_theme.dart';
 import 'library_pages.dart';
 import 'reading_pages.dart';
+import 'account_page.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
@@ -75,6 +76,8 @@ class _WelcomePageState extends State<WelcomePage> {
                 ),
               ),
               const SizedBox(height: 28),
+              const AccountTile(),
+              const SizedBox(height: 16),
               heading(c, 'Дім для кожної книжки'),
               const SizedBox(height: 10),
               const Text(
@@ -249,6 +252,8 @@ class ProfilePage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
         heading(c, 'профіль'),
+        const SizedBox(height: 12),
+        const AccountTile(),
         const SizedBox(height: 20),
         Row(
           children: [

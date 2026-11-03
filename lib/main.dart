@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'auth/account_config.dart';
+import 'auth/account_controller.dart';
+import 'auth/account_service.dart';
+import 'screens/account_page.dart';
+
 import 'data/library_store.dart';
 import 'theme/app_theme.dart';
 import 'widgets/library_scope.dart';
@@ -10,7 +15,29 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = LibraryStore();
   await store.load();
-  runApp(MyApp(store: store));
+  AccountService? service;
+  try {
+    service = await AccountConfig.connect();
+  } catch (_) {
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Не вдалося підключити акаунти. Перевір адресу та публічний ключ Supabase у файлі запуску й перезапусти застосунок. Локальні дані залишилися на пристрої.',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+  final account = AccountController(guest: store, service: service);
+  await account.initialize();
+  runApp(AccountApp(account: account));
 }
 
 class MyApp extends StatelessWidget {
@@ -33,6 +60,52 @@ class MyApp extends StatelessWidget {
             ? const HomeShell()
             : const WelcomePage(),
       ),
+    ),
+  );
+}
+
+// Зміна користувача створює новий Navigator. Екран попереднього акаунта
+// не залишається доступним через кнопку «назад».
+class AccountApp extends StatelessWidget {
+  const AccountApp({super.key, required this.account});
+  final AccountController account;
+  @override
+  Widget build(BuildContext context) => AccountScope(
+    controller: account,
+    child: ListenableBuilder(
+      listenable: account,
+      builder: (context, _) {
+        if (account.switching || account.failure != null) {
+          return MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: account.failure == null
+                    ? const CircularProgressIndicator()
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(account.failure!),
+                          FilledButton(
+                            onPressed: account.retry,
+                            child: const Text('Повторити'),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          );
+        }
+        if (account.recovering) {
+          return MaterialApp(
+            key: const ValueKey('password-recovery'),
+            title: 'mimbry',
+            debugShowCheckedModeBanner: false,
+            theme: libraryTheme(account.store.data.theme, Brightness.light),
+            home: const PasswordResetPage(),
+          );
+        }
+        return MyApp(key: ValueKey(account.libraryKey), store: account.store);
+      },
     ),
   );
 }
