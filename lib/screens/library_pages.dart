@@ -658,10 +658,17 @@ class _BookPageState extends State<BookPage> {
             ),
           )
         else ...[
-          if (entries.isEmpty)
-            EmptyState('Тут з’являться твої $tab.')
-          else
-            for (final e in entries) EntryCard(e),
+          if (entries.isEmpty &&
+              (tab != 'нотатки' ||
+                  !s.data.sessions.any(
+                    (v) => v.bookId == b.id && v.note.isNotEmpty,
+                  )))
+            EmptyState('Тут з’являться твої $tab.'),
+          for (final e in entries) EntryCard(e),
+          if (tab == 'нотатки')
+            for (final session in s.data.sessions.reversed)
+              if (session.bookId == b.id && session.note.isNotEmpty)
+                _SessionNoteCard(session),
           OutlinedButton.icon(
             onPressed: () => openPage(c, EntryEditor(bookId: b.id, kind: tab)),
             icon: const Icon(Icons.add),
@@ -767,6 +774,26 @@ class EntryCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _SessionNoteCard extends StatelessWidget {
+  const _SessionNoteCard(this.session);
+  final ReadingSession session;
+
+  @override
+  Widget build(BuildContext c) {
+    final title = LibraryScope.of(c).book(session.bookId)?.title ?? 'Читання';
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(session.note),
+          const SizedBox(height: 8),
+          muted(c, '$title · ${shortDate(session.date)} · нотатка з читання'),
+        ],
+      ),
+    );
+  }
 }
 
 class EntryEditor extends StatefulWidget {
@@ -877,6 +904,13 @@ class _EntriesPageState extends State<EntriesPage> {
               e.text.toLowerCase().contains(query.toLowerCase()),
         )
         .toList();
+    final sessionNotes = kind == 'усі' || kind == 'нотатки'
+        ? s.data.sessions.reversed.where(
+            (session) =>
+                session.note.isNotEmpty &&
+                session.note.toLowerCase().contains(query.toLowerCase()),
+          )
+        : const <ReadingSession>[];
     return PageBody(
       title: 'цитати та нотатки',
       actions: [
@@ -928,10 +962,10 @@ class _EntriesPageState extends State<EntriesPage> {
           selected: kind,
           onSelect: (v) => setState(() => kind = v),
         ),
-        if (entries.isEmpty)
-          const EmptyState('Записів ще немає.')
-        else
-          for (final e in entries) EntryCard(e),
+        if (entries.isEmpty && sessionNotes.isEmpty)
+          const EmptyState('Записів ще немає.'),
+        for (final e in entries) EntryCard(e),
+        for (final session in sessionNotes) _SessionNoteCard(session),
       ],
     );
   }
