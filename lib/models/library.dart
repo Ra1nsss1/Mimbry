@@ -187,18 +187,23 @@ class Character {
 }
 
 class Challenge {
-  Challenge(this.name, this.target, [this.progress = 0]);
+  Challenge(this.name, this.target, [this.progress = 0, Set<String>? bookIds])
+    : bookIds = bookIds ?? {};
+  final Set<String> bookIds;
+  int get completed => progress + bookIds.length;
   String name;
   int target, progress;
   Map<String, dynamic> toJson() => {
     'name': name,
     'target': target,
     'progress': progress,
+    'bookIds': bookIds.toList(),
   };
   factory Challenge.fromJson(Map<String, dynamic> j) => Challenge(
     j['name'] as String,
     (j['target'] as num).toInt(),
     (j['progress'] as num?)?.toInt() ?? 0,
+    (j['bookIds'] as List? ?? []).whereType<String>().toSet(),
   );
 }
 
@@ -350,7 +355,7 @@ void validateLibrary(LibraryData data) {
   for (final challenge in data.challenges) {
     if (challenge.target < 1 ||
         challenge.progress < 0 ||
-        challenge.progress > challenge.target) {
+        challenge.completed > challenge.target) {
       throw const FormatException('Некоректна читацька ціль');
     }
   }

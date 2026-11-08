@@ -659,10 +659,7 @@ class GoalsPage extends StatelessWidget {
           ),
         ),
         heading(c, 'виклики', size: 24),
-        muted(
-          c,
-          'Відмічай виконання вручну — ти обираєш, які книги підходять.',
-        ),
+        muted(c, 'Відкрий виклик, щоб переглянути або додати прочитані книги.'),
         if (s.data.challenges.isEmpty)
           const EmptyState('Додай власний читацький виклик через +.')
         else
@@ -671,22 +668,24 @@ class GoalsPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    challenge.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(challenge.name),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openPage(c, ChallengeBooksPage(challenge)),
                   ),
                   Row(
                     children: [
                       Expanded(
                         child: LinearProgressIndicator(
-                          value: (challenge.progress / challenge.target).clamp(
+                          value: (challenge.completed / challenge.target).clamp(
                             0,
                             1,
                           ),
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Text('${challenge.progress}/${challenge.target}'),
+                      Text('${challenge.completed}/${challenge.target}'),
                       IconButton(
                         tooltip: 'Зменшити',
                         onPressed: challenge.progress == 0
@@ -699,7 +698,7 @@ class GoalsPage extends StatelessWidget {
                       ),
                       IconButton(
                         tooltip: 'Збільшити',
-                        onPressed: challenge.progress >= challenge.target
+                        onPressed: challenge.completed >= challenge.target
                             ? null
                             : () {
                                 challenge.progress++;
@@ -1009,6 +1008,125 @@ class NotificationsPage extends StatelessWidget {
                 ),
               ),
             ),
+      ],
+    );
+  }
+}
+
+class ChallengeBooksPage extends StatelessWidget {
+  const ChallengeBooksPage(this.challenge, {super.key});
+
+  final Challenge challenge;
+
+  @override
+  Widget build(BuildContext c) {
+    final store = LibraryScope.of(c);
+    final books = challenge.bookIds.map(store.book).whereType<Book>();
+    return PageBody(
+      title: challenge.name,
+      children: [
+        Text('Прогрес: ${challenge.completed}/${challenge.target}'),
+        if (challenge.progress > 0)
+          Text('Раніше зараховано вручну: ${challenge.progress}'),
+        if (books.isEmpty) const EmptyState('Книг у виклику ще немає.'),
+        for (final book in books)
+          ListTile(
+            title: Text(book.title),
+            subtitle: Text(book.author),
+            onTap: () => openPage(c, BookPage(book.id)),
+            trailing: IconButton(
+              tooltip: 'Прибрати з виклику',
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: () {
+                challenge.bookIds.remove(book.id);
+                store.save();
+              },
+            ),
+          ),
+        FilledButton.icon(
+          onPressed: challenge.completed >= challenge.target
+              ? null
+              : () async {
+                  final eligible = store.owned
+                      .where(
+                        (book) =>
+                            book.status == ReadingStatus.finished &&
+                            !challenge.bookIds.contains(book.id),
+                      )
+                      .toList();
+                  if (eligible.isEmpty) {
+                    message(c, 'Немає прочитаних книг, які ще не додано.');
+                    return;
+                  }
+                  var query = '';
+                  final id = await showDialog<String>(
+                    context: c,
+                    builder: (dialog) => StatefulBuilder(
+                      builder: (context, setDialogState) {
+                        final matches = eligible
+                            .where(
+                              (book) =>
+                                  book.title.toLowerCase().contains(query) ||
+                                  book.author.toLowerCase().contains(query),
+                            )
+                            .toList();
+                        return AlertDialog(
+                          title: const Text('Обери прочитану книгу'),
+                          content: SizedBox(
+                            width: 400,
+                            height: 360,
+                            child: Column(
+                              children: [
+                                TextField(
+                                  decoration: const InputDecoration(
+                                    hintText: 'Назва або автор',
+                                    prefixIcon: Icon(Icons.search),
+                                  ),
+                                  onChanged: (value) => setDialogState(
+                                    () => query = value.trim().toLowerCase(),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Expanded(
+                                  child: matches.isEmpty
+                                      ? const Center(
+                                          child: Text('Нічого не знайдено'),
+                                        )
+                                      : ListView.builder(
+                                          key: ValueKey(query),
+                                          itemCount: matches.length,
+                                          itemBuilder: (context, index) {
+                                            final book = matches[index];
+                                            return ListTile(
+                                              title: Text(book.title),
+                                              subtitle: book.author.isEmpty
+                                                  ? null
+                                                  : Text(book.author),
+                                              onTap: () => Navigator.pop(
+                                                dialog,
+                                                book.id,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                  if (!c.mounted ||
+                      id == null ||
+                      challenge.completed >= challenge.target) {
+                    return;
+                  }
+                  if (challenge.bookIds.add(id)) await store.save();
+                },
+          icon: const Icon(Icons.add),
+          label: const Text('Додати прочитану книгу'),
+        ),
       ],
     );
   }

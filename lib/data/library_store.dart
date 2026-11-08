@@ -143,6 +143,9 @@ class LibraryStore extends ChangeNotifier {
     data.sessions.removeWhere((v) => v.bookId == b.id);
     data.entries.removeWhere((v) => v.bookId == b.id);
     data.characters.removeWhere((v) => v.bookId == b.id);
+    for (final challenge in data.challenges) {
+      challenge.bookIds.remove(b.id);
+    }
     await save();
   }
 
