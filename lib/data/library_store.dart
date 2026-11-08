@@ -314,7 +314,7 @@ class LibraryStore extends ChangeNotifier {
           finished: DateTime.tryParse(dateText),
           series: field(r, 'series'),
           number: max(1, int.tryParse(field(r, 'series number')) ?? 1),
-          seriesTotal: max(1, int.tryParse(field(r, 'series total')) ?? 1),
+          seriesTotal: int.tryParse(field(r, 'series total')),
           genre: field(r, 'genre'),
         ),
       );

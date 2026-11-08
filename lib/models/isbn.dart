@@ -60,6 +60,9 @@ class BookSuggestion {
     this.coverUrl,
     this.genre = '',
     this.volumeId = '',
+    this.series = '',
+    this.seriesNumber,
+    this.seriesTotal,
     this.categories = const [],
     this.alternativeCovers = const [],
   });
@@ -73,8 +76,9 @@ class BookSuggestion {
       volumeId;
   final List<String> categories;
   final List<Uri> alternativeCovers;
-  List<Uri> get coverCandidates =>
-      {?coverUrl, ...alternativeCovers}.toList();
+  List<Uri> get coverCandidates => {?coverUrl, ...alternativeCovers}.toList();
+  final String series;
+  final int? seriesNumber, seriesTotal;
   final int? pages;
   final Uri? coverUrl;
   BookSuggestion fillMissing(BookSuggestion other) {
@@ -98,6 +102,9 @@ class BookSuggestion {
       genre: useGenre ? other.genre : genre,
       categories: categories.isNotEmpty ? categories : other.categories,
       volumeId: volumeId,
+      series: series.isEmpty ? other.series : series,
+      seriesNumber: seriesNumber ?? other.seriesNumber,
+      seriesTotal: seriesTotal ?? other.seriesTotal,
       alternativeCovers: {
         ...alternativeCovers,
         if (other.coverUrl != null) other.coverUrl!,

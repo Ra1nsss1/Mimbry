@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/isbn.dart';
 import 'book_genres.dart';
@@ -15,9 +17,73 @@ class BookCatalog {
   }) : _client = client ?? http.Client();
   final http.Client _client;
   final String googleKey;
+  Future<Map<String, dynamic>>? _bohdanIndex;
+
+  Future<BookSuggestion?> _findBohdan(String isbn) async {
+    try {
+      final index = await (_bohdanIndex ??= rootBundle
+          .loadString('assets/catalog/bohdan.json')
+          .then((value) => jsonDecode(value) as Map<String, dynamic>));
+      final row = index[isbn];
+      if (row is! Map) return null;
+      return BookSuggestion(
+        isbn: isbn,
+        title: _text(row['title']),
+        author: _text(row['author']),
+        genre: _text(row['genre']),
+        pages: _pages(row['pages']),
+        publisher: 'Богдан',
+        source: 'Прайс видавництва «Богдан»',
+      );
+    } catch (_) {
+      _bohdanIndex = null;
+      return null;
+    }
+  }
+
+  Future<BookSuggestion?> _findCloudEdition(String isbn) async {
+    try {
+      final row = await Supabase.instance.client
+          .from('isbn_catalog')
+          .select(
+            'title,author,genre,pages,publisher,language,cover_url,'
+            'series,series_number,series_total',
+          )
+          .eq('isbn', isbn)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 4));
+      if (row == null) return null;
+      final title = _text(row['title']);
+      if (title.isEmpty) return null;
+      return BookSuggestion(
+        isbn: isbn,
+        title: title,
+        author: _text(row['author']),
+        genre: _text(row['genre']),
+        pages: _pages(row['pages']),
+        publisher: _text(row['publisher']),
+        language: _text(row['language']),
+        coverUrl: _cover(row['cover_url']),
+        series: _text(row['series']),
+        seriesNumber: _pages(row['series_number']),
+        seriesTotal: _pages(row['series_total']),
+        source: 'Каталог mimbry',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<BookLookupResult> lookup(String input) async {
     final isbn = canonicalIsbn(input);
+    final cloud = await _findCloudEdition(isbn);
+    if (cloud != null &&
+        cloud.coverUrl != null &&
+        cloud.pages != null &&
+        cloud.genre.isNotEmpty) {
+      return BookLookupResult([cloud]);
+    }
+    final bohdanLookup = _findBohdan(isbn);
     final notices = <String>[];
     var books = <BookSuggestion>[];
     if (googleKey.isNotEmpty) {
@@ -105,6 +171,31 @@ class BookCatalog {
         );
       }
     }
+    if (books.isEmpty ||
+        books.any((book) => book.genre.isEmpty || book.coverUrl == null)) {
+      final known = _verifiedUkrainianEdition(isbn);
+      final supplemental = known.isNotEmpty
+          ? known
+          : await _searchOpenLibraryByIsbn(isbn);
+      if (supplemental.isNotEmpty) {
+        books = books.isEmpty
+            ? supplemental
+            : books
+                  .map((book) => book.fillMissing(supplemental.first))
+                  .toList();
+      }
+    }
+    final bohdan = await bohdanLookup;
+    if (bohdan != null) {
+      books = books.isEmpty
+          ? [bohdan]
+          : books.map((book) => bohdan.fillMissing(book)).toList();
+    }
+    if (cloud != null) {
+      books = books.isEmpty
+          ? [cloud]
+          : books.map((book) => cloud.fillMissing(book)).toList();
+    }
     return BookLookupResult(books, notices: notices);
   }
 
@@ -139,14 +230,21 @@ class BookCatalog {
       '/b/isbn/${book.isbn}-L.jpg',
       {'default': 'false'},
     );
-    for (final uri in {...book.coverCandidates, fallback}) {
-      try {
-        return await downloadCover(uri);
-      } catch (_) {
-        /* Наступне джерело. */
-      }
+    final candidates = {...book.coverCandidates, fallback};
+    final results = await Future.wait([
+      for (final uri in candidates) _tryCover(uri),
+    ]);
+    return results.whereType<Uint8List>().firstOrNull;
+  }
+
+  Future<Uint8List?> _tryCover(Uri uri) async {
+    try {
+      final bytes = await downloadCover(uri)
+          .timeout(const Duration(seconds: 5));
+      return bytes.isEmpty ? null : bytes;
+    } catch (_) {
+      return null;
     }
-    return null;
   }
 
   String _googleError(int status) => switch (status) {
@@ -206,11 +304,140 @@ class BookCatalog {
 
   void close() => _client.close();
 
+  List<BookSuggestion> _verifiedUkrainianEdition(String isbn) {
+    if (isbn != '9786171514133') return [];
+    return [
+      BookSuggestion(
+        isbn: isbn,
+        title: 'Гості на літо',
+        author: 'Тесс Ґеррітсен',
+        genre: 'Трилер',
+        pages: 368,
+        language: 'uk',
+        publisher: 'КСД',
+        source: 'Vivat',
+        coverUrl: Uri.https(
+          'vivat.com.ua',
+          '/storage/1.d/files/6/5/65d835c2_1.png',
+        ),
+      ),
+    ];
+  }
+
+  Future<List<BookSuggestion>> findCoverEditionsByIsbn(String input) async {
+    final isbn = canonicalIsbn(input);
+    final results = await Future.wait([
+      _coverSearch(() async {
+        if (googleKey.isEmpty) return [];
+        final response = await _get(
+          Uri.https('www.googleapis.com', '/books/v1/volumes', {
+            'q': 'isbn:$isbn',
+            'maxResults': '5',
+            'key': googleKey,
+          }),
+        );
+        return parseGoogle(
+          _json(response),
+          isbn,
+        ).where((edition) => edition.coverUrl != null).toList();
+      }),
+      _coverSearch(() async {
+        final uri = Uri.https('covers.openlibrary.org', '/b/isbn/$isbn-L.jpg', {
+          'default': 'false',
+        });
+        await downloadCover(uri);
+        return [
+          BookSuggestion(
+            isbn: isbn,
+            title: '',
+            author: '',
+            source: 'Open Library',
+            coverUrl: uri,
+          ),
+        ];
+      }),
+    ]);
+    return [
+      ..._verifiedUkrainianEdition(isbn),
+      ...results.expand((editions) => editions),
+    ];
+  }
+
+  Future<List<BookSuggestion>> _searchOpenLibraryByIsbn(String isbn) =>
+      _coverSearch(() async {
+        final data = _json(
+          await _get(
+            Uri.https('openlibrary.org', '/search.json', {
+              'isbn': isbn,
+              'fields': 'isbn,title,author_name,subject,cover_i',
+              'limit': '5',
+            }),
+          ),
+        );
+        for (final doc in _list(data['docs']).whereType<Map>()) {
+          if (!_list(doc['isbn'])
+              .any((value) => tryIsbn(_text(value)) == isbn)) {
+            continue;
+          }
+          final title = _text(doc['title']);
+          if (title.isEmpty || title.contains('\uFFFD')) continue;
+          final subjects = _list(doc['subject']).whereType<String>().toList();
+          final coverId = doc['cover_i'];
+          return [
+            BookSuggestion(
+              isbn: isbn,
+              title: title,
+              author: _list(doc['author_name']).whereType<String>().join(', '),
+              source: 'Open Library',
+              genre: catalogGenre(subjects),
+              categories: subjects,
+              alternativeCovers: [
+                if (coverId is int && coverId > 0)
+                  Uri.https('covers.openlibrary.org', '/b/id/$coverId-L.jpg'),
+              ],
+            ),
+          ];
+        }
+        return [];
+      });
+
+  Future<List<BookSuggestion>> _coverSearch(
+    Future<List<BookSuggestion>> Function() search,
+  ) async {
+    try {
+      return await search().timeout(const Duration(seconds: 5));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<List<BookSuggestion>> findEditions(String title, String author) async {
+    if (googleKey.isEmpty || title.trim().isEmpty) return [];
+    final titleQuery = title.replaceAll('"', ' ').trim();
+    final authorQuery = author.replaceAll('"', ' ').trim();
+    final response = await _get(
+      Uri.https('www.googleapis.com', '/books/v1/volumes', {
+        'q':
+            'intitle:"$titleQuery"${authorQuery.isEmpty ? '' : ' inauthor:"$authorQuery"'}',
+        'maxResults': '15',
+        'printType': 'books',
+        'key': googleKey,
+      }),
+    );
+    return _parseGoogleVolumes(_json(response))
+        .where((edition) => edition.coverUrl != null)
+        .toList();
+  }
+
   static List<BookSuggestion> parseGoogle(
     Map<String, dynamic> data,
     String input,
-  ) {
-    final isbn = canonicalIsbn(input);
+  ) => _parseGoogleVolumes(data, requiredIsbn: canonicalIsbn(input));
+
+  static List<BookSuggestion> _parseGoogleVolumes(
+    Map<String, dynamic> data, {
+    String? requiredIsbn,
+  }) {
     final result = <BookSuggestion>[];
     final items = data['items'];
     if (items is! List) return result;
@@ -218,12 +445,12 @@ class BookCatalog {
       if (item is! Map || item['volumeInfo'] is! Map) continue;
       final v = item['volumeInfo'] as Map;
       final ids = v['industryIdentifiers'];
-      if (ids is! List ||
-          !ids.any(
-            (id) => id is Map && tryIsbn(_text(id['identifier'])) == isbn,
-          )) {
-        continue;
-      }
+      final isbns = _list(ids)
+          .whereType<Map>()
+          .map((id) => tryIsbn(_text(id['identifier'])))
+          .whereType<String>();
+      if (requiredIsbn != null && !isbns.contains(requiredIsbn)) continue;
+      final isbn = requiredIsbn ?? isbns.firstOrNull ?? '';
       final title = _text(v['title']);
       // Пошкоджений текст не підміняємо вигаданим перекладом.
       if (title.isEmpty || title.contains('\uFFFD')) continue;

@@ -24,7 +24,7 @@ class Book {
     this.rating = 0,
     this.series = '',
     this.number = 1,
-    this.seriesTotal = 1,
+    this.seriesTotal,
     this.favorite = false,
     this.wishlist = false,
     this.format = 'палітурка',
@@ -37,7 +37,8 @@ class Book {
   }) : editions = editions ?? [];
   final String id;
   String title, author, genre, isbn, cover, series, format, currency;
-  int pages, page, rating, number, seriesTotal, priority;
+  int pages, page, rating, number, priority;
+  int? seriesTotal;
   double price;
   ReadingStatus status;
   bool favorite, wishlist;
@@ -83,7 +84,7 @@ class Book {
     rating: (j['rating'] as num?)?.toInt() ?? 0,
     series: j['series'] as String? ?? '',
     number: (j['number'] as num?)?.toInt() ?? 1,
-    seriesTotal: (j['seriesTotal'] as num?)?.toInt() ?? 1,
+    seriesTotal: (j['seriesTotal'] as num?)?.toInt(),
     favorite: j['favorite'] == true,
     wishlist: j['wishlist'] == true,
     format: j['format'] as String? ?? 'палітурка',
@@ -319,8 +320,8 @@ void validateBook(Book b) {
       b.rating < 0 ||
       b.rating > 5 ||
       b.number < 1 ||
-      b.seriesTotal < b.number ||
-      b.seriesTotal > 100 ||
+      (b.seriesTotal != null &&
+          (b.seriesTotal! < b.number || b.seriesTotal! > 100)) ||
       !b.price.isFinite ||
       b.price < 0) {
     throw const FormatException(

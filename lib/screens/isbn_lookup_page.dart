@@ -287,10 +287,7 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
                   }
                   if (snapshot.data == null) {
                     return const Center(
-                      child: Text(
-                        'У джерелах немає обкладинки',
-                        textAlign: TextAlign.center,
-                      ),
+                      child: Text('Немає фото', textAlign: TextAlign.center),
                     );
                   }
                   return Image.memory(

@@ -184,6 +184,7 @@ class _BookEditorState extends State<BookEditor> {
   void initState() {
     super.initState();
     final b = widget.book;
+    final seriesNumber = (widget.suggestion?.seriesNumber ?? 1).clamp(1, 100);
     final initial = {
       'title': b?.title ?? widget.suggestion?.title ?? widget.title,
       'author': b?.author ?? widget.suggestion?.author ?? '',
@@ -194,9 +195,12 @@ class _BookEditorState extends State<BookEditor> {
           : '300',
       'isbn': b?.isbn ?? widget.suggestion?.isbn ?? widget.isbn,
       'genre': b?.genre ?? widget.suggestion?.genre ?? '',
-      'series': b?.series ?? '',
-      'number': '${b?.number ?? 1}',
-      'total': '${b?.seriesTotal ?? 1}',
+      'series': b?.series ?? widget.suggestion?.series ?? '',
+      'number': '${b?.number ?? seriesNumber}',
+      'total':
+          (b != null ? b.seriesTotal : widget.suggestion?.seriesTotal)
+              ?.toString() ??
+          '',
       'price': '${b?.price ?? 0}',
     };
     for (final e in initial.entries) {
@@ -282,14 +286,14 @@ class _BookEditorState extends State<BookEditor> {
     if (!form.currentState!.validate()) return;
     final pages = int.tryParse(fields['pages']!.text);
     final number = int.tryParse(fields['number']!.text);
-    final total = int.tryParse(fields['total']!.text);
+    final totalText = fields['total']!.text.trim();
+    final total = int.tryParse(totalText);
     if (pages == null ||
         pages < 1 ||
         number == null ||
         number < 1 ||
-        total == null ||
-        total < number ||
-        total > 100) {
+        (totalText.isNotEmpty &&
+            (total == null || total < number || total > 100))) {
       message(
         context,
         'Сторінки та номер у серії мають бути цілими додатними числами; кількість книг не менша за номер.',
@@ -376,7 +380,13 @@ class _BookEditorState extends State<BookEditor> {
               children: [
                 Expanded(child: input('number', 'Номер книги', number: true)),
                 const SizedBox(width: 12),
-                Expanded(child: input('total', 'Книг у серії', number: true)),
+                Expanded(
+                  child: input(
+                    'total',
+                    'Книг у серії (необов’язково)',
+                    number: true,
+                  ),
+                ),
               ],
             ),
             Pills(
@@ -568,7 +578,10 @@ class _BookPageState extends State<BookPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (b.series.isNotEmpty)
-                      muted(c, '${b.series} · ${b.number}/${b.seriesTotal}'),
+                      muted(
+                        c,
+                        '${b.series} · ${b.number}${b.seriesTotal == null ? '' : '/${b.seriesTotal}'}',
+                      ),
                     heading(c, b.title, size: 26),
                     muted(c, b.author),
                     FlowerRating(
@@ -1193,7 +1206,12 @@ class SeriesList extends StatelessWidget {
                         ..sort((a, b) => a.number.compareTo(b.number));
                   final total = books
                       .map((b) => b.seriesTotal)
-                      .reduce((a, b) => a > b ? a : b);
+                      .whereType<int>()
+                      .fold<int?>(null, (a, b) => a == null || b > a ? b : a);
+                  final lastNumber = books.last.number;
+                  final slots = total == null || total < lastNumber
+                      ? lastNumber
+                      : total;
                   final owned = books
                       .where((b) => !b.wishlist)
                       .map((b) => b.number)
@@ -1202,13 +1220,18 @@ class SeriesList extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       heading(c, name, size: 22),
-                      muted(c, '${owned.length} з $total у бібліотеці'),
+                      muted(
+                        c,
+                        total == null
+                            ? '${owned.length} у бібліотеці'
+                            : '${owned.length} з $total у бібліотеці',
+                      ),
                       const SizedBox(height: 14),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            for (var n = 1; n <= total; n++)
+                            for (var n = 1; n <= slots; n++)
                               Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: Builder(
