@@ -815,11 +815,19 @@ class WrappedPage extends StatefulWidget {
 
 class _WrappedPageState extends State<WrappedPage> {
   int step = 0;
+  String? selectedBookId;
   @override
   Widget build(BuildContext c) {
     final s = LibraryScope.of(c);
     final books = s.finishedIn(widget.year)
       ..sort((a, b) => b.rating.compareTo(a.rating));
+    final highestRating = books.firstOrNull?.rating ?? 0;
+    final candidates = books
+        .where((book) => highestRating > 0 && book.rating == highestRating)
+        .toList();
+    final winner = candidates.length == 1
+        ? candidates.single
+        : candidates.where((book) => book.id == selectedBookId).firstOrNull;
     final pages = s.sessionsIn(widget.year).fold<int>(0, (n, v) => n + v.pages);
     return Scaffold(
       backgroundColor: step == 0
@@ -890,18 +898,39 @@ class _WrappedPageState extends State<WrappedPage> {
               const SizedBox(height: 24),
               if (books.isEmpty)
                 const EmptyState('Твоя наступна улюблена книга ще попереду.')
+              else if (candidates.isEmpty)
+                const EmptyState('Оціни хоча б одну прочитану книгу.')
               else ...[
-                Center(child: Cover(books.first, width: 150, height: 230)),
-                const SizedBox(height: 24),
-                Center(child: heading(c, books.first.title)),
-                Center(child: Text(books.first.author)),
-                Center(child: FlowerRating(books.first.rating)),
+                if (winner != null) ...[
+                  Center(child: Cover(winner, width: 150, height: 230)),
+                  const SizedBox(height: 24),
+                  Center(child: heading(c, winner.title)),
+                  Center(child: Text(winner.author)),
+                  Center(child: FlowerRating(winner.rating)),
+                ],
+                if (candidates.length > 1) ...[
+                  const SizedBox(height: 16),
+                  muted(
+                    c,
+                    'Ці книги мають однакову найвищу оцінку. Обери свою:',
+                  ),
+                  for (final book in candidates)
+                    ListTile(
+                      title: Text(book.title),
+                      subtitle: book.author.isEmpty ? null : Text(book.author),
+                      selected: winner?.id == book.id,
+                      trailing: winner?.id == book.id
+                          ? const Icon(Icons.check)
+                          : null,
+                      onTap: () => setState(() => selectedBookId = book.id),
+                    ),
+                ],
               ],
               const SizedBox(height: 28),
               FilledButton.icon(
                 onPressed: () => shareText(
                   c,
-                  'Мій ${widget.year} у mimbry: ${books.length} книг, $pages сторінок.${books.isEmpty ? '' : ' Книга року — ${books.first.title}.'}',
+                  'Мій ${widget.year} у mimbry: ${books.length} книг, $pages сторінок.${winner == null ? '' : ' Книга року — ${winner.title}.'}',
                 ),
                 icon: const Icon(Icons.ios_share),
                 label: const Text('поділитися підсумком'),
