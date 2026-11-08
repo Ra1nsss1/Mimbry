@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth/account_config.dart';
 import 'auth/account_controller.dart';
@@ -14,7 +15,7 @@ import 'screens/settings_pages.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = LibraryStore();
-  await store.load();
+
   AccountService? service;
   try {
     service = await AccountConfig.connect();
@@ -26,7 +27,7 @@ Future<void> main() async {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Не вдалося підключити акаунти. Перевір адресу та публічний ключ Supabase у файлі запуску й перезапусти застосунок. Локальні дані залишилися на пристрої.',
+                'Не вдалося підключити акаунти. Перевір адресу та публічний ключ Supabase у файлі запуску й перезапусти застосунок.',
               ),
             ),
           ),
@@ -35,7 +36,15 @@ Future<void> main() async {
     );
     return;
   }
-  final account = AccountController(guest: store, service: service);
+  final account = AccountController(
+    guest: store,
+    service: service,
+    createLibrary: (key) => LibraryStore(
+      storageKey: key,
+      cloud: Supabase.instance.client,
+      ownerId: service!.user!.id,
+    ),
+  );
   await account.initialize();
   runApp(AccountApp(account: account));
 }
@@ -43,6 +52,7 @@ Future<void> main() async {
 class MyApp extends StatelessWidget {
   const MyApp({super.key, required this.store});
   final LibraryStore store;
+
   @override
   Widget build(BuildContext c) => LibraryScope(
     store: store,
@@ -53,12 +63,9 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: libraryTheme(store.data.theme, Brightness.light),
         darkTheme: libraryTheme(store.data.theme, Brightness.dark),
-        themeMode: ThemeMode.system,
-        home: !store.data.onboarded && store.error != null
-            ? const RecoveryPage()
-            : store.data.onboarded
+        home: store.data.onboarded
             ? const HomeShell()
-            : const WelcomePage(),
+            : const WelcomePage(startAtThemes: true),
       ),
     ),
   );
@@ -102,6 +109,15 @@ class AccountApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: libraryTheme(account.store.data.theme, Brightness.light),
             home: const PasswordResetPage(),
+          );
+        }
+        if (account.user == null) {
+          return MaterialApp(
+            key: const ValueKey('sign-in'),
+            title: 'mimbry',
+            debugShowCheckedModeBanner: false,
+            theme: libraryTheme('blossom', Brightness.light),
+            home: const WelcomePage(accountRequired: true),
           );
         }
         return MyApp(key: ValueKey(account.libraryKey), store: account.store);

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/library.dart';
 import 'cover_files.dart';
@@ -14,6 +15,8 @@ class LibraryStore extends ChangeNotifier {
     SharedPreferencesAsync? preferences,
     CoverFiles? covers,
     this.storageKey = key,
+    this.cloud,
+    this.ownerId,
   }) : _prefs = preferences ?? SharedPreferencesAsync(),
        covers = covers ?? CoverFiles();
   final CoverFiles covers;
@@ -24,19 +27,82 @@ class LibraryStore extends ChangeNotifier {
   Future<void> _pending = Future.value();
   static const key = 'mimbry.library.v1';
   final String storageKey;
+  final SupabaseClient? cloud;
+  final String? ownerId;
+  int? _revision;
+
+  Future<void> _loadCloud() async {
+    final row = await cloud!
+        .from('user_libraries')
+        .select('payload, revision')
+        .eq('user_id', ownerId!)
+        .maybeSingle();
+    if (row != null) {
+      final payload = Map<String, dynamic>.from(row['payload'] as Map);
+      data = await _decodeBackup(payload);
+      _revision = (row['revision'] as num).toInt();
+      return;
+    }
+    final legacy = await _prefs.getString(storageKey);
+    if (legacy == null) return;
+    final restored = LibraryData.fromJson(
+      jsonDecode(legacy) as Map<String, dynamic>,
+    );
+    validateLibrary(restored);
+    await _saveCloud(restored.toJson());
+    data = restored;
+  }
+
+  Future<void> _saveCloud(Map<String, dynamic> snapshot) async {
+    final books = (snapshot['books'] as List).cast<Map<String, dynamic>>();
+    final payload = {
+      ...snapshot,
+      'coverFiles': await covers.backup(
+        books.map((book) => book['cover'] as String),
+      ),
+    };
+    final revision = _revision;
+    if (revision == null) {
+      await cloud!.from('user_libraries').insert({
+        'user_id': ownerId!,
+        'payload': payload,
+      });
+      _revision = 1;
+    } else {
+      final changed = await cloud!
+          .from('user_libraries')
+          .update({'payload': payload, 'revision': revision + 1})
+          .eq('user_id', ownerId!)
+          .eq('revision', revision)
+          .select('revision')
+          .maybeSingle();
+      if (changed == null) {
+        throw const FormatException(
+          'Бібліотека вже змінилася на іншому пристрої. Збережи JSON-копію перед повторним відкриттям.',
+        );
+      }
+      _revision = revision + 1;
+    }
+  }
+
   Future<void> load() async {
     try {
-      final source = await _prefs.getString(storageKey);
-      if (source != null) {
-        final restored = LibraryData.fromJson(
-          jsonDecode(source) as Map<String, dynamic>,
-        );
-        validateLibrary(restored);
-        data = restored;
+      if (cloud != null) {
+        await _loadCloud();
+      } else {
+        final source = await _prefs.getString(storageKey);
+        if (source != null) {
+          final restored = LibraryData.fromJson(
+            jsonDecode(source) as Map<String, dynamic>,
+          );
+          validateLibrary(restored);
+          data = restored;
+        }
       }
       if (data.goalYear == 0) data.goalYear = DateTime.now().year;
       error = null;
     } catch (e) {
+      if (cloud != null) rethrow;
       error =
           'Не вдалося відкрити бібліотеку. Спробуй перезапустити або відновити JSON-копію. $e';
     }
@@ -49,10 +115,16 @@ class LibraryStore extends ChangeNotifier {
     final snapshot = jsonEncode(data.toJson());
     _pending = _pending.then((_) async {
       try {
-        await _prefs.setString(storageKey, snapshot);
+        if (cloud == null) {
+          await _prefs.setString(storageKey, snapshot);
+        } else {
+          await _saveCloud(jsonDecode(snapshot) as Map<String, dynamic>);
+        }
         error = null;
       } catch (e) {
-        error = 'Зміни ще не збережено на телефоні: $e';
+        error = e is FormatException
+            ? e.message
+            : 'Не вдалося зберегти зміни. Перевір з’єднання і спробуй ще раз.';
       }
       notifyListeners();
     });
@@ -190,8 +262,7 @@ class LibraryStore extends ChangeNotifier {
     await save();
   }
 
-  Future<void> restoreJson(String source) async {
-    final json = jsonDecode(source) as Map<String, dynamic>;
+  Future<LibraryData> _decodeBackup(Map<String, dynamic> json) async {
     final restored = LibraryData.fromJson(json);
     validateLibrary(restored);
     if (restored.books.map((b) => b.id).toSet().length !=
@@ -215,7 +286,11 @@ class LibraryStore extends ChangeNotifier {
     for (final b in restored.books) {
       b.cover = replacements[b.cover] ?? b.cover;
     }
-    data = restored;
+    return restored;
+  }
+
+  Future<void> restoreJson(String source) async {
+    data = await _decodeBackup(jsonDecode(source) as Map<String, dynamic>);
     data.onboarded = true;
     await save();
   }

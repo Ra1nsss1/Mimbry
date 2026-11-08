@@ -53,7 +53,7 @@ class AccountController extends ChangeNotifier {
               id,
               () => _createLibrary('${LibraryStore.key}.account.$id'),
             );
-      if (!next.loaded) await next.load();
+      if (id != null && !next.loaded) await next.load();
       if (_disposed || generation != _generation) return;
       store = next;
       _userId = id;

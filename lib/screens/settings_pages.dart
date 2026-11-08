@@ -10,7 +10,12 @@ import 'reading_pages.dart';
 import 'account_page.dart';
 
 class WelcomePage extends StatefulWidget {
-  const WelcomePage({super.key});
+  const WelcomePage({
+    super.key,
+    this.accountRequired = false,
+    this.startAtThemes = false,
+  });
+  final bool accountRequired, startAtThemes;
   @override
   State<WelcomePage> createState() => _WelcomePageState();
 }
@@ -18,7 +23,7 @@ class WelcomePage extends StatefulWidget {
 class _WelcomePageState extends State<WelcomePage> {
   final name = TextEditingController();
   bool demo = false;
-  bool choosing = false;
+  late int step = widget.startAtThemes ? 2 : 1;
   bool starting = false;
   @override
   void dispose() {
@@ -28,106 +33,65 @@ class _WelcomePageState extends State<WelcomePage> {
 
   @override
   Widget build(BuildContext c) {
+    if (widget.accountRequired) {
+      return _WelcomeIntro(
+        onStart: () =>
+            openPage(c, const AccountPage(startWithRegistration: true)),
+      );
+    }
     final s = LibraryScope.of(c);
+    if (step == 1) {
+      return _WelcomeIntro(onStart: () => setState(() => step = 2));
+    }
+    if (step == 2) {
+      return _ThemeFrame(
+        onboarding: true,
+        onBack: () => setState(() => step = 1),
+        onNext: () => setState(() => step = 3),
+      );
+    }
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('крок 3 з 3'),
+        leading: BackButton(onPressed: () => setState(() => step = 2)),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const SizedBox(height: 30),
-            Center(
-              child: Text(
-                'mimbry',
-                style: TextStyle(
-                  fontFamily: 'Fraunces',
-                  fontStyle: FontStyle.italic,
-                  fontSize: 29,
-                  color: colors(c).primary,
-                ),
+            heading(c, 'Твоя бібліотека'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(
+                labelText: 'Як до тебе звертатися?',
               ),
             ),
-            const SizedBox(height: 30),
-            if (!choosing) ...[
-              Panel(
-                color: colors(c).primaryContainer,
-                child: Column(
-                  children: [
-                    Image.asset('assets/images/fox.png', height: 150),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var i = 0; i < 4; i++)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Cover(
-                              Book(
-                                id: 'preview-$i',
-                                title: '',
-                                cover: 'assets/images/cover_$i.png',
-                              ),
-                              width: 44,
-                              height: 80,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 28),
-              const AccountTile(),
-              const SizedBox(height: 16),
-              heading(c, 'Дім для кожної книжки'),
-              const SizedBox(height: 10),
-              const Text(
-                'Усі книжки, які ти читаєш, маєш або тільки мрієш прочитати. Твоя бібліотека зберігається на цьому телефоні.',
-              ),
-              const SizedBox(height: 22),
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(
-                  labelText: 'Як до тебе звертатися?',
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Показати демонстраційні книги'),
-                subtitle: const Text(
-                  'Можна спробувати всі екрани на прикладах. Вимкни, щоб почати з порожньої бібліотеки.',
-                ),
-                value: demo,
-                onChanged: (v) => setState(() => demo = v),
-              ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: () => setState(() => choosing = true),
-                child: const Text('почати'),
-              ),
-              TextButton(
-                onPressed: () => importLibrary(c, backup: true),
-                child: const Text('відновити JSON-копію'),
-              ),
-            ] else ...[
-              heading(c, 'Обери настрій'),
-              muted(c, 'Змінити тему можна будь-коли в профілі.'),
-              const SizedBox(height: 20),
-              const ThemePicker(),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: starting
-                    ? null
-                    : () async {
-                        setState(() => starting = true);
-                        await s.start(name.text, demo: demo);
-                      },
-                child: Text(starting ? 'створюю бібліотеку…' : 'до моїх книг'),
-              ),
-              TextButton(
-                onPressed: () => setState(() => choosing = false),
-                child: const Text('← назад'),
-              ),
-            ],
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Показати демонстраційні книги'),
+              value: demo,
+              onChanged: (value) => setState(() => demo = value),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: starting
+                  ? null
+                  : () async {
+                      setState(() => starting = true);
+                      await s.start(name.text, demo: demo);
+                      if (mounted) setState(() => starting = false);
+                    },
+              child: Text(starting ? 'створюю бібліотеку…' : 'до моїх книг'),
+            ),
+            TextButton(
+              onPressed: () => importLibrary(c, backup: true),
+              child: const Text('відновити JSON-копію'),
+            ),
+            TextButton(
+              onPressed: () => setState(() => step = 2),
+              child: const Text('назад'),
+            ),
           ],
         ),
       ),
@@ -135,111 +99,427 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 }
 
-class ThemePicker extends StatelessWidget {
-  const ThemePicker({super.key});
+class _WelcomeIntro extends StatelessWidget {
+  const _WelcomeIntro({required this.onStart});
+
+  final VoidCallback onStart;
+
+  static const paper = Color(0xFFF8EDE6);
+  static const ink = Color(0xFF2A1620);
+  static const berry = Color(0xFF8E2F4F);
+  static const border = Color(0xFFE6CCC6);
+  static const surface = Color(0xFFFFFBF7);
+
   @override
-  Widget build(BuildContext c) {
-    final s = LibraryScope.of(c);
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.15,
-      children: [
-        for (final entry in themeNames.entries)
-          Builder(
-            builder: (c) {
-              final preview = libraryTheme(
-                entry.key,
-                MediaQuery.platformBrightnessOf(c),
-              );
-              final p = preview.colorScheme;
-              return InkWell(
-                onTap: () {
-                  s.data.theme = entry.key;
-                  s.save();
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: s.data.theme == entry.key
-                          ? colors(c).primary
-                          : colors(c).outline,
-                      width: s.data.theme == entry.key ? 2 : 1,
-                    ),
-                  ),
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: preview.scaffoldBackgroundColor,
-                            borderRadius: BorderRadius.circular(12),
+  Widget build(BuildContext c) => Scaffold(
+    backgroundColor: paper,
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (c, constraints) {
+          final width = constraints.maxWidth.clamp(0.0, 430.0).toDouble();
+          final scale = width / 390;
+          return SingleChildScrollView(
+            child: Center(
+              child: SizedBox(
+                width: width,
+                child: Column(
+                  children: [
+                    SizedBox(height: 18 * scale),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.local_florist,
+                          size: 23 * scale,
+                          color: const Color(0xFFC84B72),
+                        ),
+                        SizedBox(width: 5 * scale),
+                        Text(
+                          'mimbry',
+                          style: TextStyle(
+                            fontFamily: 'PTSerif',
+                            fontStyle: FontStyle.italic,
+                            fontSize: 25 * scale,
+                            color: const Color(0xFF4A2437),
                           ),
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 21 * scale),
+                    Semantics(
+                      image: true,
+                      label: 'Лисичка з книжкою на полиці',
+                      child: SizedBox(
+                        width: 330 * scale,
+                        height: 444 * scale,
+                        child: Stack(
+                          clipBehavior: Clip.hardEdge,
+                          children: [
+                            Positioned(
+                              left: -30 * scale,
+                              top: -107 * scale,
+                              width: 390 * scale,
+                              height: 844 * scale,
+                              child: Image.asset(
+                                'assets/images/welcome_reference.png',
+                                fit: BoxFit.fill,
+                                excludeFromSemantics: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 20 * scale),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 24 * scale),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Дім для кожної книжки',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'PTSerif',
+                              fontSize: 27 * scale,
+                              height: 1.14,
+                              color: ink,
+                            ),
+                          ),
+                          SizedBox(height: 9 * scale),
+                          Text(
+                            'Усі книжки, які ти читаєш, маєш\nабо тільки мрієш прочитати.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14 * scale,
+                              height: 1.43,
+                              color: const Color(0xFF74565F),
+                            ),
+                          ),
+                          SizedBox(height: 17 * scale),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              for (var i = 0; i < 4; i++)
+                              for (var i = 0; i < 3; i++)
                                 Container(
-                                  width: 12,
-                                  height: 18 + i * 8,
-                                  margin: const EdgeInsets.only(right: 5),
-                                  color: i % 2 == 0 ? p.primary : p.outline,
+                                  width: (i == 0 ? 22 : 8) * scale,
+                                  height: 8 * scale,
+                                  margin: EdgeInsets.only(
+                                    right: i < 2 ? 6 * scale : 0,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: i == 0
+                                        ? berry
+                                        : const Color(0xFFD9C0BB),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
                                 ),
                             ],
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              entry.value,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: p.onSurface,
+                          SizedBox(height: 14 * scale),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: berry,
+                              foregroundColor: Colors.white,
+                              minimumSize: Size(0, 52 * scale),
+                              textStyle: TextStyle(
+                                fontSize: 15 * scale,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
+                            onPressed: onStart,
+                            child: const Text('Почати'),
                           ),
-                          if (s.data.theme == entry.key)
-                            Icon(
-                              Icons.check_circle,
-                              size: 18,
-                              color: p.primary,
+                          SizedBox(height: 11 * scale),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: ink,
+                              backgroundColor: surface,
+                              minimumSize: Size(0, 49 * scale),
+                              side: const BorderSide(color: border, width: 1.5),
+                              textStyle: TextStyle(
+                                fontSize: 15 * scale,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
+                            onPressed: () => openPage(c, const AccountPage()),
+                            child: const Text('У мене вже є акаунт'),
+                          ),
                         ],
                       ),
-                    ],
+                    ),
+                    SizedBox(height: 14 * scale),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class _ThemeFrame extends StatelessWidget {
+  const _ThemeFrame({
+    required this.onBack,
+    required this.onNext,
+    this.onboarding = false,
+  });
+
+  final VoidCallback onBack, onNext;
+  final bool onboarding;
+
+  @override
+  Widget build(BuildContext c) => Theme(
+    data: libraryTheme('blossom', Brightness.light),
+    child: Builder(
+      builder: (c) => Scaffold(
+        appBar: AppBar(
+          title: Text(onboarding ? 'крок 2 з 3' : 'теми'),
+          leading: Center(
+            child: IconButton.outlined(
+              tooltip: 'Назад',
+              onPressed: onBack,
+              icon: const Icon(Icons.chevron_left),
+            ),
+          ),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
+            children: [
+              heading(c, 'Обери настрій', size: 32),
+              const SizedBox(height: 4),
+              Text(
+                'Змінити можна будь-коли в налаштуваннях.',
+                style: TextStyle(color: colors(c).onSurfaceVariant),
+              ),
+              const SizedBox(height: 24),
+              const ThemePicker(),
+              const SizedBox(height: 24),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+                onPressed: onNext,
+                child: Text(onboarding ? 'Далі' : 'Готово'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class ThemePicker extends StatelessWidget {
+  const ThemePicker({super.key});
+
+  static const captions = {
+    'blossom': 'за замовчуванням',
+    'paper': 'денне світло',
+    'tobacco': 'мало світла',
+    'night': 'глибокий синій',
+    'midnight': 'чорна, для OLED',
+    'auto': 'як у системі',
+  };
+
+  @override
+  Widget build(BuildContext c) {
+    final store = LibraryScope.of(c);
+    final palette = colors(c);
+    return LayoutBuilder(
+      builder: (c, constraints) {
+        final scale = ((constraints.maxWidth - 10) / 340).clamp(.72, 1.25);
+        return GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 14,
+          mainAxisExtent: 172 * scale,
+          children: [
+            for (final entry in themeNames.entries)
+              Semantics(
+                selected: store.data.theme == entry.key,
+                button: true,
+                child: Material(
+                  color: palette.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: store.data.theme == entry.key
+                          ? palette.primary
+                          : palette.outline,
+                      width: store.data.theme == entry.key ? 2.5 : 1,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      store.data.theme = entry.key;
+                      store.save();
+                    },
+                    child: Padding(
+                      padding: EdgeInsets.all(10 * scale),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            height: 100 * scale,
+                            child: entry.key == 'auto'
+                                ? const Row(
+                                    children: [
+                                      Expanded(child: _ThemePreview('blossom')),
+                                      Expanded(child: _ThemePreview('night')),
+                                    ],
+                                  )
+                                : _ThemePreview(entry.key),
+                          ),
+                          const Spacer(),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 4 * scale,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        entry.value,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontFamily: 'PTSerif',
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 16 * scale,
+                                        ),
+                                      ),
+                                      Text(
+                                        captions[entry.key]!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11 * scale,
+                                          color: palette.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (store.data.theme == entry.key)
+                                  Icon(
+                                    Icons.check_circle,
+                                    size: 22 * scale,
+                                    color: palette.primary,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: 3 * scale),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              );
-            },
-          ),
-      ],
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
+class _ThemePreview extends StatelessWidget {
+  const _ThemePreview(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext c) {
+    final preview = libraryTheme(name, Brightness.light);
+    return CustomPaint(
+      painter: _ThemePreviewPainter(
+        preview.scaffoldBackgroundColor,
+        preview.colorScheme,
+      ),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _ThemePreviewPainter extends CustomPainter {
+  const _ThemePreviewPainter(this.background, this.palette);
+  final Color background;
+  final ColorScheme palette;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    void box(
+      double x,
+      double y,
+      double w,
+      double h,
+      double radius,
+      Color color,
+    ) {
+      paint.color = color;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, w, h),
+          Radius.circular(radius),
+        ),
+        paint,
+      );
+    }
+
+    final sx = size.width / 150;
+    final sy = size.height / 100;
+    box(0, 0, size.width, size.height, 12, background);
+    box(
+      10 * sx,
+      12 * sy,
+      46 * sx,
+      6 * sy,
+      3,
+      palette.onSurface.withValues(alpha: .85),
+    );
+    box(
+      10 * sx,
+      24 * sy,
+      30 * sx,
+      4 * sy,
+      2,
+      palette.onSurfaceVariant.withValues(alpha: .6),
+    );
+    box(10 * sx, 38 * sy, 130 * sx, 48 * sy, 8, palette.surface);
+    final spines = [
+      palette.primary,
+      const Color(0xFF93AD92),
+      const Color(0xFFE0A53E),
+      palette.onSurfaceVariant.withValues(alpha: .72),
+    ];
+    for (var i = 0; i < spines.length; i++) {
+      final h = const [30, 24, 34, 26][i] * sy;
+      box((18 + i * 13) * sx, 86 * sy - h, 9 * sx, h, 2, spines[i]);
+    }
+    box(98 * sx, 70 * sy, 38 * sx, 14 * sy, 7, palette.primary);
+  }
+
+  @override
+  bool shouldRepaint(_ThemePreviewPainter oldDelegate) =>
+      oldDelegate.background != background || oldDelegate.palette != palette;
+}
+
 class ThemePage extends StatelessWidget {
   const ThemePage({super.key});
+
   @override
-  Widget build(BuildContext c) => const PageBody(
-    title: 'обери настрій',
-    children: [
-      Text(
-        'Усі шість тем доступні. Авто підлаштовується під світлий або темний режим телефона.',
-      ),
-      ThemePicker(),
-    ],
+  Widget build(BuildContext c) => _ThemeFrame(
+    onBack: () => Navigator.pop(c),
+    onNext: () => Navigator.pop(c),
   );
 }
 
@@ -272,7 +552,7 @@ class ProfilePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   heading(c, s.data.name, size: 25),
-                  muted(c, 'моя локальна бібліотека'),
+                  muted(c, 'моя бібліотека'),
                 ],
               ),
             ),
@@ -421,7 +701,7 @@ class ProfilePage extends StatelessWidget {
         const SizedBox(height: 16),
         muted(
           c,
-          'Усі дані зберігаються на цьому пристрої. Видалення застосунку видаляє бібліотеку. Час від часу зберігай JSON-копію: CSV переносить книги, але не журнал і нотатки.',
+          'Бібліотека зберігається у твоєму акаунті. JSON-копія містить книги, журнал, нотатки та власні обкладинки.',
         ),
       ],
     );
@@ -453,7 +733,7 @@ class WishlistPage extends StatelessWidget {
         ),
       ],
       children: [
-        muted(c, '${books.length} книг · локальний список бажань'),
+        muted(c, '${books.length} книг · список бажань'),
         if (books.isEmpty)
           const EmptyState('Яку книжку хочеш отримати? Додай її через +.')
         else
