@@ -19,14 +19,18 @@ class AddBookPage extends StatefulWidget {
 
 class _AddBookPageState extends State<AddBookPage> {
   String query = '';
+  String searchField = 'усе';
   @override
   Widget build(BuildContext c) {
     final s = LibraryScope.of(c);
     final matches = s.data.books
         .where(
-          (b) => '${b.title} ${b.author} ${b.isbn}'.toLowerCase().contains(
-            query.toLowerCase(),
-          ),
+          (b) => (switch (searchField) {
+            'назва' => b.title,
+            'автор' => b.author,
+            'isbn' => b.isbn,
+            _ => '${b.title} ${b.author} ${b.isbn}',
+          }).toLowerCase().contains(query.trim().toLowerCase()),
         )
         .toList();
     return PageBody(
@@ -39,6 +43,16 @@ class _AddBookPageState extends State<AddBookPage> {
             hintText: 'назва, автор або ISBN у твоїй бібліотеці',
           ),
         ),
+        Pills(
+          items: const {
+            'усе': 'усе',
+            'назва': 'назва',
+            'автор': 'автор',
+            'isbn': 'ISBN',
+          },
+          selected: searchField,
+          onSelect: (value) => setState(() => searchField = value),
+        ),
         OutlinedButton.icon(
           key: const ValueKey('open-isbn-search'),
           icon: const Icon(Icons.manage_search),
@@ -46,7 +60,19 @@ class _AddBookPageState extends State<AddBookPage> {
           onPressed: () =>
               openPage(c, IsbnLookupPage(initialIsbn: tryIsbn(query) ?? '')),
         ),
-        muted(c, 'У ТВОЇЙ БІБЛІОТЕЦІ'),
+        OutlinedButton.icon(
+          key: const ValueKey('open-text-book-search'),
+          icon: const Icon(Icons.search),
+          label: const Text('знайти за назвою або автором онлайн'),
+          onPressed: () => openPage(
+            c,
+            IsbnLookupPage(
+              initialText: tryIsbn(query) == null ? query.trim() : '',
+              searchAuthor: searchField == 'автор',
+            ),
+          ),
+        ),
+        muted(c, 'У ТВОЇЙ БІБЛІОТЕЦІ · ${matches.length}'),
         if (matches.isEmpty)
           const EmptyState(
             'Такої книги ще немає. Додай її вручну або зчитай ISBN.',

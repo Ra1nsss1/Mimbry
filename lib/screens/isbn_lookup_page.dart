@@ -12,10 +12,14 @@ class IsbnLookupPage extends StatefulWidget {
   const IsbnLookupPage({
     super.key,
     this.initialIsbn = '',
+    this.initialText,
+    this.searchAuthor = false,
     this.autoSearch = false,
     this.catalog,
   });
   final String initialIsbn;
+  final String? initialText;
+  final bool searchAuthor;
   final bool autoSearch;
   final BookCatalog? catalog;
   @override
@@ -35,11 +39,15 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
   bool _opening = false;
   bool _includeCover = true;
   String _searchedIsbn = '';
+  bool get _textMode => widget.initialText != null;
+  late bool _byAuthor = widget.searchAuthor;
 
   @override
   void initState() {
     super.initState();
-    _isbn = TextEditingController(text: widget.initialIsbn);
+    _isbn = TextEditingController(
+      text: widget.initialText ?? widget.initialIsbn,
+    );
     _catalog = widget.catalog ?? BookCatalog();
     if (widget.autoSearch) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -61,7 +69,10 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
     FocusScope.of(context).unfocus();
     final String isbn;
     try {
-      isbn = canonicalIsbn(_isbn.text);
+      isbn = _textMode ? _isbn.text.trim() : canonicalIsbn(_isbn.text);
+      if (_textMode && isbn.length < 2) {
+        throw const FormatException('Введи щонайменше дві літери.');
+      }
     } on FormatException catch (error) {
       setState(() {
         _error = error.message;
@@ -76,7 +87,9 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
       _searchedIsbn = isbn;
     });
     try {
-      final result = await _catalog.lookup(isbn);
+      final result = _textMode
+          ? await _catalog.searchByText(isbn, byAuthor: _byAuthor)
+          : await _catalog.lookup(isbn);
       if (mounted) setState(() => _result = result);
     } catch (_) {
       if (mounted) {
@@ -163,28 +176,48 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
   Future<void> _manual() async {
     final saved = await openPage<String>(
       context,
-      BookEditor(isbn: tryIsbn(_isbn.text) ?? _isbn.text.trim()),
+      _textMode
+          ? BookEditor(title: _byAuthor ? '' : _isbn.text.trim())
+          : BookEditor(isbn: tryIsbn(_isbn.text) ?? _isbn.text.trim()),
     );
     if (saved != null && mounted) Navigator.pop(context, saved);
   }
 
   @override
   Widget build(BuildContext context) => PageBody(
-    title: 'пошук за ISBN',
+    title: _textMode ? 'пошук у каталогах' : 'пошук за ISBN',
     children: [
-      const Text(
-        'Введи ISBN українського видання. Назву, автора та сторінки можна перевірити й змінити перед збереженням.',
-      ),
+      if (_textMode)
+        Pills<bool>(
+          items: const {false: 'назва', true: 'автор'},
+          selected: _byAuthor,
+          onSelect: (value) {
+            if (_searching || _opening || value == _byAuthor) return;
+            setState(() {
+              _byAuthor = value;
+              _result = null;
+              _error = null;
+            });
+          },
+        )
+      else
+        const Text(
+          'Введи ISBN українського видання. Назву, автора та сторінки можна перевірити й змінити перед збереженням.',
+        ),
       TextField(
         key: const ValueKey('isbn-input'),
         controller: _isbn,
         enabled: !_searching && !_opening,
         keyboardType: TextInputType.text,
         autocorrect: false,
-        decoration: const InputDecoration(
-          labelText: 'ISBN',
-          hintText: '978-617-15-1413-3',
-        ),
+        decoration: _textMode
+            ? InputDecoration(
+                labelText: _byAuthor ? 'Ім’я автора' : 'Назва книги',
+              )
+            : const InputDecoration(
+                labelText: 'ISBN',
+                hintText: '978-617-15-1413-3',
+              ),
         textInputAction: TextInputAction.search,
         onSubmitted: (_) => _search(),
         onChanged: (_) => setState(() {
@@ -209,8 +242,10 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
       if (_result != null) ...[
         for (final notice in _result!.notices) Text(notice),
         if (_result!.books.isEmpty)
-          const EmptyState(
-            'За цим ISBN запису не знайдено або каталог зараз недоступний. Це не означає, що книги не існує. Її можна додати вручну.',
+          EmptyState(
+            _textMode
+                ? 'Книг за цим запитом не знайдено. Спробуй іншу назву або автора.'
+                : 'За цим ISBN запису не знайдено або каталог зараз недоступний. Це не означає, що книги не існує. Її можна додати вручну.',
           )
         else ...[
           Text('РЕЗУЛЬТАТИ ДЛЯ $_searchedIsbn'),
@@ -230,33 +265,34 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
         ],
       ],
       if (_opening) const Text('Відкриваю форму книги…'),
-      ExpansionTile(
-        key: const ValueKey('ukrainian-source-panel'),
-        tilePadding: EdgeInsets.zero,
-        title: const Text('Доповнити дані з української книгарні'),
-        subtitle: const Text('Якщо немає обкладинки, жанру або сторінок'),
-        children: [
-          const Text(
-            'Встав посилання на цю книгу у Vivat. ISBN на сторінці має збігатися з введеним номером.',
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('ukrainian-source-url'),
-            controller: _sourceLink,
-            enabled: !_searching && !_opening,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'Посилання на книгу у Vivat',
+      if (!_textMode)
+        ExpansionTile(
+          key: const ValueKey('ukrainian-source-panel'),
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Доповнити дані з української книгарні'),
+          subtitle: const Text('Якщо немає обкладинки, жанру або сторінок'),
+          children: [
+            const Text(
+              'Встав посилання на цю книгу у Vivat. ISBN на сторінці має збігатися з введеним номером.',
             ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            key: const ValueKey('ukrainian-source-import'),
-            onPressed: _searching || _opening ? null : _importPage,
-            child: const Text('отримати дані з посилання'),
-          ),
-        ],
-      ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('ukrainian-source-url'),
+              controller: _sourceLink,
+              enabled: !_searching && !_opening,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Посилання на книгу у Vivat',
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              key: const ValueKey('ukrainian-source-import'),
+              onPressed: _searching || _opening ? null : _importPage,
+              child: const Text('отримати дані з посилання'),
+            ),
+          ],
+        ),
       OutlinedButton.icon(
         key: const ValueKey('isbn-manual'),
         onPressed: _searching || _opening ? null : _manual,
@@ -328,7 +364,7 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
         ),
         if (book.publisher.isNotEmpty) Text(book.publisher),
         Text('Джерело: ${book.source}'),
-        Text('ISBN: ${book.isbn}'),
+        if (book.isbn.isNotEmpty) Text('ISBN: ${book.isbn}'),
         if (!book.ukrainian)
           const Padding(
             padding: EdgeInsets.only(top: 8),

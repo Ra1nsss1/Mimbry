@@ -53,24 +53,120 @@ class BookCatalog {
           .maybeSingle()
           .timeout(const Duration(seconds: 4));
       if (row == null) return null;
-      final title = _text(row['title']);
-      if (title.isEmpty) return null;
-      return BookSuggestion(
-        isbn: isbn,
-        title: title,
-        author: _text(row['author']),
-        genre: _text(row['genre']),
-        pages: _pages(row['pages']),
-        publisher: _text(row['publisher']),
-        language: _text(row['language']),
-        coverUrl: _cover(row['cover_url']),
-        series: _text(row['series']),
-        seriesNumber: _pages(row['series_number']),
-        seriesTotal: _pages(row['series_total']),
-        source: 'Каталог mimbry',
-      );
+      return _cloudSuggestion(isbn, row);
     } catch (_) {
       return null;
+    }
+  }
+
+  static BookSuggestion? _cloudSuggestion(
+    String isbn,
+    Map<String, dynamic> row,
+  ) {
+    final title = _text(row['title']);
+    if (title.isEmpty) return null;
+    return BookSuggestion(
+      isbn: isbn,
+      title: title,
+      author: _text(row['author']),
+      genre: _text(row['genre']),
+      pages: _pages(row['pages']),
+      publisher: _text(row['publisher']),
+      language: _text(row['language']),
+      coverUrl: _cover(row['cover_url']),
+      series: _text(row['series']),
+      seriesNumber: _pages(row['series_number']),
+      seriesTotal: _pages(row['series_total']),
+      source: 'Каталог mimbry',
+    );
+  }
+
+  Future<BookLookupResult> searchByText(
+    String input, {
+    required bool byAuthor,
+  }) async {
+    final query = input.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (query.length < 2) {
+      throw const FormatException('Введи щонайменше дві літери.');
+    }
+    final field = byAuthor ? 'author' : 'title';
+    final results = await Future.wait([
+      _searchCloudText(query, field),
+      _searchGoogleText(query, byAuthor),
+    ]);
+    final combined = <String, BookSuggestion>{};
+    for (final result in results) {
+      for (final book in result.books) {
+        final key = book.isbn.isNotEmpty
+            ? book.isbn
+            : '${book.title.toLowerCase()}|${book.author.toLowerCase()}|${book.language}';
+        combined.update(
+          key,
+          (previous) => previous.fillMissing(book),
+          ifAbsent: () => book,
+        );
+      }
+    }
+    final books = combined.values;
+    return BookLookupResult(
+      books.take(24).toList(),
+      notices: [for (final result in results) ...result.notices],
+    );
+  }
+
+  Future<BookLookupResult> _searchCloudText(String query, String field) async {
+    try {
+      final escaped = query
+          .replaceAll(r'\', r'\\')
+          .replaceAll('%', r'\%')
+          .replaceAll('_', r'\_');
+      final rows = await Supabase.instance.client
+          .from('isbn_catalog')
+          .select(
+            'isbn,title,author,genre,pages,publisher,language,cover_url,series,series_number,series_total',
+          )
+          .ilike(field, '%$escaped%')
+          .order('title')
+          .limit(20)
+          .timeout(const Duration(seconds: 5));
+      return BookLookupResult([
+        for (final row in rows)
+          if (tryIsbn(_text(row['isbn'])) case final String isbn)
+            if (_cloudSuggestion(isbn, row) case final BookSuggestion book)
+              book,
+      ]);
+    } catch (_) {
+      return const BookLookupResult(
+        [],
+        notices: ['Каталог mimbry зараз недоступний.'],
+      );
+    }
+  }
+
+  Future<BookLookupResult> _searchGoogleText(
+    String query,
+    bool byAuthor,
+  ) async {
+    if (googleKey.isEmpty) return const BookLookupResult([]);
+    final phrase = query.replaceAll('"', ' ').trim();
+    if (phrase.isEmpty) return const BookLookupResult([]);
+    try {
+      final bytes = await _get(
+        Uri.https('www.googleapis.com', '/books/v1/volumes', {
+          'q': '${byAuthor ? 'inauthor' : 'intitle'}:"$phrase"',
+          'maxResults': '20',
+          'printType': 'books',
+          'key': googleKey,
+        }),
+      ).timeout(const Duration(seconds: 6));
+      return BookLookupResult(_parseGoogleVolumes(_json(bytes)));
+    } on _CatalogError catch (error) {
+      return BookLookupResult(const [], notices: [_googleError(error.status)]);
+    } catch (_) {
+      return const BookLookupResult(
+        [],
+        notices: ['Google Books зараз недоступний.'],
+      );
     }
   }
 
@@ -230,7 +326,10 @@ class BookCatalog {
       '/b/isbn/${book.isbn}-L.jpg',
       {'default': 'false'},
     );
-    final candidates = {...book.coverCandidates, fallback};
+    final candidates = {
+      ...book.coverCandidates,
+      if (book.isbn.isNotEmpty) fallback,
+    };
     final results = await Future.wait([
       for (final uri in candidates) _tryCover(uri),
     ]);
