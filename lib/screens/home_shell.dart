@@ -17,198 +17,583 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
+  bool showLibrary = false;
   @override
   Widget build(BuildContext c) {
     final store = LibraryScope.of(c);
+    final shellRoute = ModalRoute.of(c);
+    Widget routeBar(BuildContext routeContext, int selected) =>
+        navigation(routeContext, selected, (value) {
+          if (!mounted || shellRoute == null) return;
+          Navigator.of(routeContext).popUntil((route) => route == shellRoute);
+          setState(() => index = value);
+        });
     final pages = [
-      const HomePage(),
-      const ShelvesPage(),
-      const StatisticsPage(),
+      HomePage(notificationsBar: (context) => routeBar(context, 0)),
+      IndexedStack(
+        index: showLibrary ? 1 : 0,
+        sizing: StackFit.expand,
+        children: [
+          ShelvesPage(onOpenLibrary: () => setState(() => showLibrary = true)),
+          if (showLibrary) const LibraryPage(inShell: true),
+        ],
+      ),
+      StatisticsPage(onBack: () => selectTab(0)),
       const ProfilePage(),
     ];
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (store.error != null)
-              MaterialBanner(
-                content: Text(store.error!),
-                actions: [
-                  TextButton(
-                    onPressed: store.save,
-                    child: const Text('Повторити збереження'),
-                  ),
-                ],
-              ),
-            Expanded(
-              child: IndexedStack(index: index, children: pages),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: colors(c).surface,
-          border: Border(top: BorderSide(color: colors(c).outline)),
-        ),
+      body: PopScope(
+        canPop: index != 1 || !showLibrary,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && index == 1 && showLibrary) {
+            setState(() => showLibrary = false);
+          }
+        },
         child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                nav(c, Icons.home_outlined, 'головна', 0),
-                nav(c, Icons.menu_book_outlined, 'полиці', 1),
-                IconButton.filled(
-                  tooltip: 'Додати книгу',
-                  onPressed: () => openPage(c, const AddBookPage()),
-                  icon: const Icon(Icons.add, size: 30),
-                  style: IconButton.styleFrom(minimumSize: const Size(50, 50)),
+          bottom: false,
+          child: Column(
+            children: [
+              if (store.error != null)
+                MaterialBanner(
+                  content: Text(store.error!),
+                  actions: [
+                    TextButton(
+                      onPressed: store.save,
+                      child: const Text('Повторити збереження'),
+                    ),
+                  ],
                 ),
-                nav(c, Icons.bar_chart, 'підсумки', 2),
-                nav(c, Icons.person_outline, 'профіль', 3),
-              ],
-            ),
+              Expanded(
+                child: BookNavigation(
+                  bottomBar: (context) => routeBar(context, 1),
+                  child: GoalsNavigation(
+                    bottomBar: (context) => routeBar(context, 2),
+                    child: IndexedStack(index: index, children: pages),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
+      bottomNavigationBar: navigation(c, index, selectTab),
     );
   }
 
-  Widget nav(BuildContext c, IconData icon, String label, int value) =>
-      Semantics(
-        selected: index == value,
-        button: true,
-        child: InkWell(
-          onTap: () => setState(() => index = value),
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+  void selectTab(int value) => setState(() {
+    if (index == 1 && value == 1) showLibrary = false;
+    index = value;
+  });
+
+  Widget navigation(
+    BuildContext c,
+    int selected,
+    ValueChanged<int> onSelect, {
+    bool adding = false,
+  }) => Container(
+    decoration: BoxDecoration(
+      color: colors(c).surface,
+      border: Border(top: BorderSide(color: colors(c).outline)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            nav(c, Icons.home_outlined, 'головна', 0, selected, onSelect),
+            nav(c, Icons.shelves, 'полиці', 1, selected, onSelect),
+            IconButton.filled(
+              tooltip: 'Додати книгу',
+              onPressed: () {
+                if (adding) return;
+                final shellRoute = ModalRoute.of(context);
+                openPage(
+                  c,
+                  AddBookPage(
+                    bottomBar: (routeContext) =>
+                        navigation(routeContext, 1, (value) {
+                          if (!mounted || shellRoute == null) return;
+                          Navigator.of(routeContext)
+                              .popUntil((route) => route == shellRoute);
+                          setState(() => index = value);
+                        }, adding: true),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.add, size: 30),
+              style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+            ),
+            nav(c, Icons.bar_chart, 'підсумки', 2, selected, onSelect),
+            nav(c, Icons.person_outline, 'профіль', 3, selected, onSelect),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget nav(
+    BuildContext c,
+    IconData icon,
+    String label,
+    int value,
+    int selected,
+    ValueChanged<int> onSelect,
+  ) => Semantics(
+    selected: selected == value,
+    button: true,
+    child: InkWell(
+      onTap: () => onSelect(value),
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 3,
+              width: 16,
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: selected == value
+                    ? colors(c).primary
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Icon(
+              icon,
+              size: 21,
+              color: selected == value
+                  ? colors(c).primary
+                  : colors(c).onSurfaceVariant,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: selected == value
+                    ? FontWeight.w800
+                    : FontWeight.w500,
+                color: selected == value
+                    ? colors(c).primary
+                    : colors(c).onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key, this.notificationsBar});
+  final WidgetBuilder? notificationsBar;
+
+  static const weekdays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
+  static const dateMonths = [
+    'січня',
+    'лютого',
+    'березня',
+    'квітня',
+    'травня',
+    'червня',
+    'липня',
+    'серпня',
+    'вересня',
+    'жовтня',
+    'листопада',
+    'грудня',
+  ];
+
+  @override
+  Widget build(BuildContext c) {
+    final store = LibraryScope.of(c);
+    final palette = colors(c);
+    final now = DateTime.now();
+    final current = store.reading
+        .where((book) => book.page < book.pages)
+        .firstOrNull;
+    final queue = store.owned
+        .where((b) => b.status == ReadingStatus.want)
+        .toList();
+    final done = store.finishedIn(store.data.goalYear).length;
+    final read = store.data.sessions
+        .where((session) => session.pages > 0)
+        .map((session) => dayKey(session.date))
+        .toSet();
+    final frozen = store.data.freezes.toSet();
+    final greeting = switch (now.hour) {
+      < 6 => 'Доброї ночі',
+      < 12 => 'Доброго ранку',
+      < 18 => 'Добрий день',
+      _ => 'Добрий вечір',
+    };
+    return LayoutBuilder(
+      builder: (c, constraints) {
+        final scale = (constraints.maxWidth / 390).clamp(.75, 1.15);
+        return ListView(
+          padding: EdgeInsets.fromLTRB(
+            20 * scale,
+            10 * scale,
+            20 * scale,
+            14 * scale,
+          ),
+          children: [
+            Row(
               children: [
                 Icon(
-                  icon,
-                  color: index == value
-                      ? colors(c).primary
-                      : colors(c).onSurfaceVariant,
+                  Icons.local_florist,
+                  size: 20 * scale,
+                  color: palette.primary,
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: index == value
-                        ? colors(c).primary
-                        : colors(c).onSurfaceVariant,
+                SizedBox(width: 4 * scale),
+                Expanded(
+                  child: Text(
+                    'mimbry',
+                    style: TextStyle(
+                      fontFamily: 'Fraunces',
+                      fontStyle: FontStyle.italic,
+                      fontSize: 25 * scale,
+                      color: palette.onSurface,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('home-notifications'),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    foregroundColor: palette.onSurfaceVariant,
+                    textStyle: TextStyle(
+                      fontFamily: 'Nunito',
+                      fontSize: 12 * scale,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  onPressed: () => openPage(
+                    c,
+                    NotificationsPage(bottomBar: notificationsBar),
+                  ),
+                  child: Tooltip(
+                    message: 'Сповіщення',
+                    child: Text(
+                      '${weekdays[now.weekday - 1]} · ${now.day} ${dateMonths[now.month - 1]}',
+                      style: const TextStyle(fontFamily: 'Nunito'),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-        ),
-      );
-}
-
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
-  @override
-  Widget build(BuildContext c) {
-    final s = LibraryScope.of(c);
-    final now = DateTime.now();
-    final current = s.reading.firstOrNull;
-    final done = s.finishedIn(s.data.goalYear).length;
-    final queue = s.owned.where((b) => b.status == ReadingStatus.want).toList();
-    final hour = now.hour;
-    final greeting = hour < 6
-        ? 'Доброї ночі'
-        : hour < 12
-        ? 'Доброго ранку'
-        : hour < 18
-        ? 'Добрий день'
-        : 'Добрий вечір';
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      children: [
-        Row(
-          children: [
-            Icon(Icons.local_florist, color: colors(c).primary, size: 20),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(
-                'mimbry',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Fraunces',
-                  fontStyle: FontStyle.italic,
-                  fontSize: 23,
-                  color: colors(c).primary,
-                ),
+            SizedBox(height: 2 * scale),
+            heading(c, greeting, size: 35 * scale),
+            Text(
+              current == null
+                  ? 'Тут у кожної книжки своє місце.'
+                  : 'Ти зупинився на ${current.page} сторінці.',
+              style: TextStyle(
+                fontSize: 14 * scale,
+                color: palette.onSurfaceVariant,
               ),
             ),
-            Text(
-              shortDate(now),
-              style: TextStyle(fontSize: 11, color: colors(c).onSurfaceVariant),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              key: const ValueKey('home-notifications'),
-              tooltip: 'Сповіщення',
-              onPressed: () => openPage(c, const NotificationsPage()),
-              icon: const Icon(Icons.notifications_none),
-            ),
-          ],
-        ),
-        heading(c, greeting),
-        muted(c, '${s.data.name}, тут у кожної книжки своє місце.'),
-        const SizedBox(height: 18),
-        if (current != null)
-          InkWell(
-            onTap: () => openPage(c, BookPage(current.id)),
-            child: Panel(
-              child: Row(
+            if (current != null)
+              _HomeReadingCard(book: current, scale: scale)
+            else ...[
+              SizedBox(height: 14 * scale),
+              Panel(
+                child: EmptyState(
+                  'Обери книгу — і почнемо читати.',
+                  action: Column(
+                    children: [
+                      if (store.owned.isNotEmpty)
+                        FilledButton(
+                          onPressed: () async {
+                            final book = await openPage<Book>(
+                              c,
+                              const LibraryPage(selectForReading: true),
+                            );
+                            if (!c.mounted || book == null) return;
+                            final currentBook = store.book(book.id);
+                            if (currentBook == null || currentBook.wishlist) {
+                              return;
+                            }
+                            if (currentBook.page >= currentBook.pages) {
+                              await openPage(c, BookEditor(book: currentBook));
+                              return;
+                            }
+                            await store.changeStatus(
+                              currentBook,
+                              ReadingStatus.reading,
+                            );
+                          },
+                          child: const Text('обрати з бібліотеки'),
+                        ),
+                      TextButton(
+                        onPressed: () => openPage(c, const AddBookPage()),
+                        child: const Text('додати книгу'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            SizedBox(height: 14 * scale),
+            InkWell(
+              onTap: () => openPage(c, const StreakPage()),
+              borderRadius: BorderRadius.circular(14),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Cover(current, width: 90, height: 144),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        muted(c, 'ЗАРАЗ ЧИТАЮ'),
-                        const SizedBox(height: 5),
-                        heading(c, current.title, size: 22),
-                        muted(c, current.author),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '${current.page}',
-                              style: TextStyle(
-                                fontFamily: 'PTSerif',
-                                fontSize: 38,
-                                color: colors(c).primary,
-                              ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: heading(
+                          c,
+                          '${store.streak} днів поспіль',
+                          size: 18 * scale,
+                        ),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.primaryContainer,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 14 * scale,
+                            vertical: 6 * scale,
+                          ),
+                          child: Text(
+                            '${store.freezeLeft} дні відпочинку',
+                            style: TextStyle(
+                              fontSize: 11 * scale,
+                              fontWeight: FontWeight.w800,
+                              color: palette.primary,
                             ),
-                            const Spacer(),
-                            muted(c, '/ ${current.pages}'),
-                          ],
+                          ),
                         ),
+                      ),
+                    ],
+                  ),
+                  muted(c, 'штампи за останній тиждень'),
+                  SizedBox(height: 7 * scale),
+                  Row(
+                    children: [
+                      for (var i = 6; i >= 0; i--)
+                        Expanded(
+                          child: _HomeStamp(
+                            date: DateTime(now.year, now.month, now.day - i),
+                            today: i == 0,
+                            read: read,
+                            frozen: frozen,
+                            scale: scale,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: 13 * scale),
+            _HomeGoal(
+              done: done,
+              target: store.data.goal,
+              year: store.data.goalYear,
+              scale: scale,
+            ),
+            SizedBox(height: 10 * scale),
+            Row(
+              children: [
+                Expanded(child: heading(c, 'далі в черзі', size: 18 * scale)),
+                TextButton(
+                  onPressed: () => openPage(
+                    c,
+                    LibraryPage(
+                      initialStatus: ReadingStatus.want,
+                      bookBottomBar: BookNavigation.of(c),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(queue.length > 5 ? 'ще ${queue.length - 5}' : 'усі'),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward, size: 14),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (queue.isEmpty)
+              const EmptyState('Черга вільна. Яку історію обереш наступною?')
+            else
+              SizedBox(
+                height: 90 * scale,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: queue.length,
+                  separatorBuilder: (_, _) => SizedBox(width: 10 * scale),
+                  itemBuilder: (c, i) => InkWell(
+                    onTap: () => openBookPage(c, queue[i].id),
+                    child: Cover(
+                      queue[i],
+                      width: 60 * scale,
+                      height: 90 * scale,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _HomeReadingCard extends StatelessWidget {
+  const _HomeReadingCard({required this.book, required this.scale});
+
+  final Book book;
+  final double scale;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = colors(c);
+    final progress = (book.page / book.pages).clamp(0.0, 1.0);
+    return Padding(
+      padding: EdgeInsets.only(top: 27 * scale),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => openBookPage(c, book.id),
+            child: Container(
+              width: double.infinity,
+              constraints: BoxConstraints(minHeight: 160 * scale),
+              padding: EdgeInsets.fromLTRB(
+                114 * scale,
+                17 * scale,
+                16 * scale,
+                10 * scale,
+              ),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: p.outline),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ЗАРАЗ ЧИТАЮ',
+                    style: TextStyle(
+                      fontSize: 10 * scale,
+                      fontWeight: FontWeight.w800,
+                      color: p.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    book.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'PTSerif',
+                      fontSize: 22 * scale,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    book.author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13 * scale,
+                      color: p.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: 8 * scale),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${book.page}',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: 'PTSerif',
+                            fontSize: 40 * scale,
+                            height: 1.05,
+                            fontWeight: FontWeight.w700,
+                            color: p.primary,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '/ ${book.pages}',
+                        style: TextStyle(
+                          fontFamily: 'PTSerif',
+                          fontStyle: FontStyle.italic,
+                          fontSize: 15 * scale,
+                          color: p.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 3 * scale),
+                  LayoutBuilder(
+                    builder: (c, box) => Stack(
+                      clipBehavior: Clip.none,
+                      children: [
                         LinearProgressIndicator(
-                          value: (current.page / current.pages).clamp(0, 1),
-                          minHeight: 5,
-                          borderRadius: BorderRadius.circular(8),
+                          value: progress,
+                          minHeight: 2,
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                        const SizedBox(height: 6),
-                        muted(c, 'ще ${current.pages - current.page} стор.'),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: FilledButton(
-                            onPressed: () =>
-                                openPage(c, LogReadingPage(current.id)),
-                            child: const Text('читати'),
+                        Positioned(
+                          left: (box.maxWidth - 7 * scale) * progress,
+                          top: -4 * scale,
+                          child: _Ribbon(width: 7 * scale, height: 12 * scale),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 8 * scale),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          'ще ${book.pages - book.page} стор.',
+                          style: TextStyle(
+                            fontSize: 11 * scale,
+                            fontWeight: FontWeight.w800,
+                            color: p.onSurfaceVariant,
+                          ),
+                        ),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: Size(92 * scale, 34),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                            textStyle: TextStyle(
+                              fontFamily: 'Nunito',
+                              fontSize: 13 * scale,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          onPressed: () => openPage(c, LogReadingPage(book.id)),
+                          child: const Text(
+                            'читати',
+                            style: TextStyle(fontFamily: 'Nunito'),
                           ),
                         ),
                       ],
@@ -217,355 +602,713 @@ class HomePage extends StatelessWidget {
                 ],
               ),
             ),
-          )
-        else
-          Panel(
-            child: EmptyState(
-              'Обери книгу — і почнемо читати.',
-              action: FilledButton(
-                onPressed: () => openPage(c, const AddBookPage()),
-                child: const Text('додати книгу'),
+          ),
+          Positioned(
+            top: -16 * scale,
+            left: 14 * scale,
+            child: IgnorePointer(
+              child: Cover(book, width: 84 * scale, height: 126 * scale),
+            ),
+          ),
+          Positioned(
+            right: 46 * scale,
+            top: -45 * scale,
+            child: IgnorePointer(
+              child: Image.asset(
+                'assets/images/fox.png',
+                width: 51 * scale,
+                height: 51 * scale,
+                excludeFromSemantics: true,
               ),
             ),
           ),
-        const SizedBox(height: 18),
-        InkWell(
-          onTap: () => openPage(c, const StreakPage()),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: heading(c, '${s.streak} днів поспіль', size: 20),
-                  ),
-                  Chip(
-                    label: Text(
-                      '${s.freezeLeft} заморозки',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                ],
-              ),
-              muted(c, 'за останні 7 днів · кожна сторінка рахується'),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (var i = 6; i >= 0; i--)
-                    _day(c, now.subtract(Duration(days: i))),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        InkWell(
-          onTap: () => openPage(c, const GoalsPage()),
-          child: Panel(
-            color: colors(c).primaryContainer,
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      '$done',
-                      style: TextStyle(
-                        fontFamily: 'PTSerif',
-                        fontSize: 42,
-                        color: colors(c).primary,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'з ${s.data.goal} книг у ${s.data.goalYear}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          muted(
-                            c,
-                            done >= s.data.goal
-                                ? 'Твоя ціль досягнута!'
-                                : 'Крок за кроком до нових історій.',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < min(s.data.goal, 40); i++)
-                      Expanded(
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                          height: 16 + (i % 4) * 5,
-                          decoration: BoxDecoration(
-                            color: i < done
-                                ? colors(c).primary
-                                : colors(c).outline,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+          Positioned(
+            right: 14 * scale,
+            top: 0,
+            child: IgnorePointer(
+              child: _Ribbon(width: 16 * scale, height: 36 * scale),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: heading(c, 'далі в черзі', size: 21)),
-            TextButton(
-              onPressed: () => openPage(
-                c,
-                const LibraryPage(initialStatus: ReadingStatus.want),
-              ),
-              child: Text('усі ${queue.length} →'),
-            ),
-          ],
-        ),
-        if (queue.isEmpty)
-          const EmptyState('Черга вільна. Яку історію обереш наступною?')
-        else
-          SizedBox(
-            height: 170,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: queue.length,
-              separatorBuilder: (_, i) => const SizedBox(width: 14),
-              itemBuilder: (c, i) => InkWell(
-                onTap: () => openPage(c, BookPage(queue[i].id)),
-                child: Cover(queue[i], width: 100, height: 154),
-              ),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
+}
 
-  Widget _day(BuildContext c, DateTime date) {
-    final s = LibraryScope.of(c);
+class _Ribbon extends StatelessWidget {
+  const _Ribbon({required this.width, required this.height});
+  final double width, height;
+
+  @override
+  Widget build(BuildContext c) => ClipPath(
+    clipper: const _RibbonClip(),
+    child: SizedBox(
+      width: width,
+      height: height,
+      child: ColoredBox(color: colors(c).primary),
+    ),
+  );
+}
+
+class _RibbonClip extends CustomClipper<Path> {
+  const _RibbonClip();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, size.height)
+    ..lineTo(size.width / 2, size.height - size.width * .45)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_RibbonClip oldClipper) => false;
+}
+
+class _HomeStamp extends StatelessWidget {
+  const _HomeStamp({
+    required this.date,
+    required this.today,
+    required this.read,
+    required this.frozen,
+    required this.scale,
+  });
+  final DateTime date;
+  final bool today;
+  final Set<String> read, frozen;
+  final double scale;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = colors(c);
     final key = dayKey(date);
-    final read = s.data.sessions.any(
-      (v) => dayKey(v.date) == key && v.pages > 0,
-    );
-    final frozen = s.data.freezes.contains(key);
+    final ice = frozen.contains(key);
+    final marked = read.contains(key) || ice;
+    final accent = ice ? const Color(0xFF4283A6) : p.primary;
+    final size = 43 * scale;
     return Column(
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: frozen
-                ? const Color(0xFFD4E9F2)
-                : read
-                ? colors(c).primary
-                : colors(c).surface,
-            border: Border.all(color: colors(c).primary),
+        CustomPaint(
+          painter: _StampRings(
+            accent.withValues(alpha: marked || today ? 1 : .4),
+            marked,
+            today && !marked,
           ),
-          child: frozen
-              ? const Icon(Icons.ac_unit, size: 16, color: Color(0xFF42758B))
-              : Text(
-                  '${date.day}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: read ? colors(c).onPrimary : colors(c).primary,
-                  ),
-                ),
+          child: SizedBox.square(
+            dimension: size,
+            child: Center(
+              child: ice
+                  ? Icon(Icons.ac_unit, color: accent, size: 20 * scale)
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          today
+                              ? 'ЗАРАЗ'
+                              : monthNames[date.month - 1]
+                                    .substring(0, 3)
+                                    .toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 7 * scale,
+                            color: accent,
+                            height: 1,
+                          ),
+                        ),
+                        Text(
+                          '${date.day}',
+                          style: TextStyle(
+                            fontFamily: 'PTSerif',
+                            fontSize: 15 * scale,
+                            height: 1.07,
+                            color: accent,
+                            fontWeight: marked
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
         ),
-        const SizedBox(height: 4),
-        muted(
-          c,
-          const ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'][date.weekday - 1],
+        SizedBox(height: 5 * scale),
+        Text(
+          HomePage.weekdays[date.weekday - 1],
+          style: TextStyle(
+            fontSize: 11 * scale,
+            fontWeight: FontWeight.w800,
+            color: today ? accent : p.onSurfaceVariant,
+          ),
         ),
       ],
     );
   }
 }
 
+class _StampRings extends CustomPainter {
+  const _StampRings(this.color, this.doubleRing, this.dashed);
+  final Color color;
+  final bool doubleRing, dashed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.width / 2 - 1.2;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.7;
+    if (dashed) {
+      for (var i = 0; i < 20; i++) {
+        canvas.drawArc(
+          Rect.fromCircle(center: center, radius: radius),
+          i * pi / 10,
+          .15,
+          false,
+          paint,
+        );
+      }
+    } else {
+      canvas.drawCircle(center, radius, paint);
+      if (doubleRing) {
+        canvas.drawCircle(center, radius - 3.5, paint..strokeWidth = .7);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StampRings oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.doubleRing != doubleRing ||
+      oldDelegate.dashed != dashed;
+}
+
+class _HomeGoal extends StatelessWidget {
+  const _HomeGoal({
+    required this.done,
+    required this.target,
+    required this.year,
+    required this.scale,
+  });
+  final int done, target, year;
+  final double scale;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = colors(c);
+    final count = min(target, 40);
+    final completed = target <= 0
+        ? 0
+        : (done / target * count).floor().clamp(0, count);
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => openPage(c, GoalsPage(bottomBar: GoalsNavigation.of(c))),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          16 * scale,
+          8 * scale,
+          16 * scale,
+          6 * scale,
+        ),
+        decoration: BoxDecoration(
+          color:
+              p.brightness == Brightness.light &&
+                  p.primary == const Color(0xFF8E2F4F)
+              ? const Color(0xFFF0DCD3)
+              : p.primaryContainer,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 76 * scale,
+                  child: Text(
+                    '$done',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'PTSerif',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 39 * scale,
+                      color: p.primary,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'з $target книг у $year',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14 * scale,
+                        ),
+                      ),
+                      muted(
+                        c,
+                        done >= target
+                            ? 'Твоя ціль досягнута!'
+                            : 'твоя річна ціль',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (count > 0)
+              SizedBox(
+                height: (count > 20 ? 74 : 36) * scale,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: _GoalSpines(count, completed, p.onSurfaceVariant),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GoalSpines extends CustomPainter {
+  const _GoalSpines(this.count, this.completed, this.outline);
+  final int count, completed;
+  final Color outline;
+
+  static const palette = [
+    Color(0xFFAA513A),
+    Color(0xFF5C794E),
+    Color(0xFFC9784E),
+    Color(0xFF2B3F6B),
+    Color(0xFF4A6989),
+    Color(0xFF2F5D5A),
+    Color(0xFFE0A53E),
+    Color(0xFF3C6973),
+    Color(0xFFC84B72),
+    Color(0xFF825371),
+    Color(0xFF654776),
+    Color(0xFF7A3023),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final slot = size.width / min(count, 20);
+    final rowHeight = size.height / (count > 20 ? 2 : 1);
+    final width = slot * .68;
+    final paint = Paint();
+    for (var i = 0; i < count; i++) {
+      final height = rowHeight * (.64 + (i * 3 % 7) * .042);
+      final x = (i % 20) * slot;
+      final y = (i ~/ 20 + 1) * rowHeight - height - 1;
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y, width, height),
+        const Radius.circular(2),
+      );
+      if (i < completed) {
+        canvas.drawRRect(
+          rect,
+          paint
+            ..color = palette[i % palette.length]
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawLine(
+          Offset(x, y + 4),
+          Offset(x + width, y + 4),
+          paint
+            ..color = Colors.white30
+            ..strokeWidth = 1,
+        );
+      } else {
+        paint
+          ..color = outline.withValues(alpha: .65)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1;
+        for (final metric in (Path()..addRRect(rect)).computeMetrics()) {
+          for (var distance = 0.0; distance < metric.length; distance += 4) {
+            canvas.drawPath(
+              metric.extractPath(distance, min(distance + 2, metric.length)),
+              paint,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GoalSpines oldDelegate) =>
+      oldDelegate.count != count ||
+      oldDelegate.completed != completed ||
+      oldDelegate.outline != outline;
+}
+
 class ShelvesPage extends StatefulWidget {
-  const ShelvesPage({super.key});
+  const ShelvesPage({super.key, this.onOpenLibrary});
+  final VoidCallback? onOpenLibrary;
   @override
   State<ShelvesPage> createState() => _ShelvesPageState();
 }
 
 class _ShelvesPageState extends State<ShelvesPage> {
-  String mode = 'корінці';
+  static const modes = ['корінці', 'обкладинки', 'серії'];
+  String mode = modes.first;
   ReadingStatus? status;
+
   @override
   Widget build(BuildContext c) {
-    final s = LibraryScope.of(c);
-    final books = s.owned
-        .where((b) => status == null || b.status == status)
+    if (mode == 'серії') {
+      return SeriesList(onBack: () => setState(() => mode = modes.first));
+    }
+    final store = LibraryScope.of(c);
+    final p = colors(c);
+    final owned = store.owned;
+    final books = owned
+        .where((book) => status == null || book.status == status)
         .toList();
+    final seriesCount = owned
+        .map((book) => book.series)
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .length;
+    final blossom =
+        p.brightness == Brightness.light &&
+        p.primary == const Color(0xFF8E2F4F);
+    final active = blossom ? const Color(0xFF4A2437) : p.primary;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      padding: EdgeInsets.zero,
       children: [
-        Row(
-          children: [
-            Expanded(child: heading(c, 'полиці')),
-            IconButton(
-              tooltip: 'Бібліотека і пошук',
-              onPressed: () => openPage(c, const LibraryPage()),
-              icon: const Icon(Icons.search),
-            ),
-          ],
-        ),
-        muted(
-          c,
-          '${s.owned.length} книг · ${s.owned.map((b) => b.series).where((v) => v.isNotEmpty).toSet().length} серій',
-        ),
-        const SizedBox(height: 14),
-        Pills(
-          items: const {
-            'корінці': 'корінці',
-            'обкладинки': 'обкладинки',
-            'серії': 'серії',
-          },
-          selected: mode,
-          onSelect: (v) => setState(() => mode = v),
-        ),
-        const SizedBox(height: 10),
-        Pills<ReadingStatus?>(
-          items: {
-            null: 'усі',
-            for (final v in ReadingStatus.values) v: v.label,
-          },
-          selected: status,
-          onSelect: (v) => setState(() => status = v),
-        ),
-        const SizedBox(height: 14),
-        if (mode == 'серії')
-          const SeriesList()
-        else if (books.isEmpty)
-          const EmptyState('На цій полиці ще немає книг.')
-        else if (mode == 'обкладинки')
-          BookGrid(books: books)
-        else
-          Panel(
-            color: colors(c).primaryContainer,
-            padding: 10,
-            child: Column(
-              children: [
-                for (var offset = 0; offset < books.length; offset += 8) ...[
-                  SizedBox(
-                    height: 160,
-                    child: _SpineShelfRow(
-                      books: books.skip(offset).take(8).toList(),
-                    ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: heading(c, 'полиці', size: 36)),
+                  IconButton.outlined(
+                    tooltip: 'Бібліотека і пошук',
+                    style: IconButton.styleFrom(backgroundColor: p.surface),
+                    onPressed:
+                        widget.onOpenLibrary ??
+                        () => openPage(c, const LibraryPage()),
+                    icon: const Icon(Icons.filter_list_rounded, size: 20),
                   ),
-                  Container(
-                    height: 12,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(3),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFFD9B48C), Color(0xFFBE9468)],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
                 ],
-              ],
+              ),
+              Text(
+                '${owned.length} КНИГ · $seriesCount СЕРІЙ',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: p.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 11),
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: p.outline),
+                ),
+                child: Row(
+                  children: [
+                    for (final value in modes)
+                      Expanded(
+                        child: Semantics(
+                          selected: mode == value,
+                          button: true,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () => setState(() => mode = value),
+                            child: Ink(
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: mode == value
+                                    ? active
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  value,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: mode == value
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: mode == value
+                                        ? p.onPrimary
+                                        : p.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 7),
+              Pills<ReadingStatus?>(
+                items: {
+                  null: 'усі',
+                  for (final value in ReadingStatus.values) value: value.label,
+                },
+                selected: status,
+                onSelect: (value) => setState(() => status = value),
+              ),
+            ],
+          ),
+        ),
+        if (mode == 'обкладинки')
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: books.isEmpty
+                ? const EmptyState('На цій полиці ще немає книг.')
+                : BookGrid(books: books),
+          )
+        else
+          ColoredBox(
+            color: blossom ? const Color(0xFFF0C9D1) : p.primaryContainer,
+            child: CustomPaint(
+              painter: _ShelfWallpaper(
+                blossom
+                    ? const Color(0xFFF9E3E7)
+                    : p.surface.withValues(alpha: .45),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 17, 14, 44),
+                child: books.isEmpty
+                    ? const EmptyState('На цій полиці ще немає книг.')
+                    : Column(
+                        children: [
+                          for (
+                            var offset = 0;
+                            offset < books.length;
+                            offset += 8
+                          )
+                            _ShelfBoard(
+                              books: books.skip(offset).take(8).toList(),
+                              index: offset ~/ 8,
+                            ),
+                        ],
+                      ),
+              ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+class _ShelfBoard extends StatelessWidget {
+  const _ShelfBoard({required this.books, required this.index});
+
+  final List<Book> books;
+  final int index;
+
+  @override
+  Widget build(BuildContext c) {
+    final genres = books.map((book) => book.genre.trim()).toSet();
+    final name = genres.length == 1 && genres.single.isNotEmpty
+        ? genres.single.toUpperCase()
+        : 'ПОЛИЦЯ ${index + 1}';
+    return Column(
+      children: [
+        SizedBox(
+          height: 140,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: _SpineShelfRow(books: books, index: index),
+          ),
+        ),
+        Container(
+          height: 16,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(3),
+            boxShadow: const [
+              BoxShadow(color: Color(0x25825143), offset: Offset(4, 5)),
+            ],
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFE6C6A0), Color(0xFFC49B6F), Color(0xFFB98959)],
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF3E2),
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: Text(
+              '$name · ${books.length}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 8,
+                height: 1.1,
+                color: Color(0xFF8E2F4F),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 }
 
 class BookGrid extends StatelessWidget {
-  const BookGrid({super.key, required this.books});
+  const BookGrid({
+    super.key,
+    required this.books,
+    this.sliver = false,
+    this.onSelect,
+  });
   final List<Book> books;
+  final bool sliver;
+  final ValueChanged<Book>? onSelect;
+
   @override
-  Widget build(BuildContext c) => LayoutBuilder(
-    builder: (c, constraints) {
-      final count = constraints.maxWidth > 560 ? 4 : 3;
-      return GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: books.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: count,
-          crossAxisSpacing: 14,
-          mainAxisSpacing: 16,
-          mainAxisExtent: 220,
-        ),
-        itemBuilder: (c, i) {
-          final b = books[i];
-          return InkWell(
-            onTap: () => openPage(c, BookPage(b.id)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext c) => sliver
+      ? SliverLayoutBuilder(
+          builder: (c, constraints) => SliverGrid.builder(
+            gridDelegate: _gridDelegate(c, constraints.crossAxisExtent),
+            itemCount: books.length,
+            itemBuilder: _tile,
+          ),
+        )
+      : LayoutBuilder(
+          builder: (c, constraints) => GridView.builder(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: _gridDelegate(c, constraints.maxWidth),
+            itemCount: books.length,
+            itemBuilder: _tile,
+          ),
+        );
+
+  SliverGridDelegate _gridDelegate(BuildContext c, double width) {
+    final columns = width > 560 ? 4 : 3;
+    const gap = 19.0;
+    final coverWidth = (width - (columns - 1) * gap) / columns;
+    return SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      crossAxisSpacing: gap,
+      mainAxisSpacing: 5,
+      mainAxisExtent:
+          coverWidth * 1.5 + MediaQuery.textScalerOf(c).scale(25) * 1.16 + 6,
+    );
+  }
+
+  Widget _tile(BuildContext c, int i) {
+    final book = books[i];
+    final p = colors(c);
+    final badge = switch (book.status) {
+      ReadingStatus.finished => (
+        Icons.check,
+        const Color(0xFF819D7C),
+        Colors.white,
+      ),
+      ReadingStatus.reading => (
+        Icons.menu_book_outlined,
+        const Color(0xFFE0A53E),
+        const Color(0xFF2A1620),
+      ),
+      _ => null,
+    };
+    return InkWell(
+      onTap: onSelect == null
+          ? () => openBookPage(c, book.id)
+          : () => onSelect!(book),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 2 / 3,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Cover(b, width: double.infinity, height: 160),
-                      ),
-                      Positioned(
-                        bottom: 4,
-                        right: 4,
-                        child: CircleAvatar(
-                          radius: 12,
-                          backgroundColor: colors(c).surface,
-                          child: Icon(
-                            b.status == ReadingStatus.finished
-                                ? Icons.check
-                                : b.status == ReadingStatus.reading
-                                ? Icons.menu_book
-                                : Icons.bookmark_border,
-                            size: 16,
-                            color: colors(c).primary,
-                          ),
+                Cover(book),
+                if (badge != null)
+                  Positioned(
+                    bottom: 2,
+                    right: 2,
+                    child: Tooltip(
+                      message: book.status.label,
+                      child: Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: badge.$2,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.surface, width: 2),
                         ),
+                        child: Icon(badge.$1, color: badge.$3, size: 14),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  b.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
-                ),
-                Text(
-                  b.author,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colors(c).onSurfaceVariant,
-                    fontSize: 10,
-                  ),
-                ),
               ],
             ),
-          );
-        },
-      );
-    },
-  );
+          ),
+          const SizedBox(height: 5),
+          Text(
+            book.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              height: 1.16,
+            ),
+          ),
+          Text(
+            book.author,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: p.onSurfaceVariant,
+              fontSize: 11,
+              height: 1.16,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _LibraryOrder {
+  library('Порядок бібліотеки'),
+  title('За назвою'),
+  author('За автором');
+
+  const _LibraryOrder(this.label);
+  final String label;
 }
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, this.initialStatus});
+  const LibraryPage({
+    super.key,
+    this.initialStatus,
+    this.inShell = false,
+    this.bookBottomBar,
+    this.selectForReading = false,
+  });
   final ReadingStatus? initialStatus;
+  final bool inShell;
+  final bool selectForReading;
+  final WidgetBuilder? bookBottomBar;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
@@ -573,92 +1316,399 @@ class LibraryPage extends StatefulWidget {
 class _LibraryPageState extends State<LibraryPage> {
   String query = '';
   late ReadingStatus? status = widget.initialStatus;
+  _LibraryOrder order = _LibraryOrder.library;
+
+  Future<void> chooseOrder(BuildContext c) async {
+    final selected = await showModalBottomSheet<_LibraryOrder>(
+      context: c,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final option in _LibraryOrder.values)
+              ListTile(
+                title: Text(option.label),
+                trailing: order == option ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(sheet, option),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && selected != null) setState(() => order = selected);
+  }
+
   @override
   Widget build(BuildContext c) {
-    final s = LibraryScope.of(c);
-    final books = s.owned
-        .where(
-          (b) =>
-              (status == null || b.status == status) &&
-              '${b.title} ${b.author} ${b.isbn}'.toLowerCase().contains(
-                query.toLowerCase(),
-              ),
-        )
-        .toList();
-    return PageBody(
-      title: 'бібліотека',
-      children: [
-        TextField(
-          onChanged: (v) => setState(() => query = v),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: 'назва, автор, ISBN',
+    final owned = LibraryScope.of(c).owned;
+    final p = colors(c);
+    final search = query.trim().toLowerCase();
+    final isbnSeparators = RegExp(r'[\s-]');
+    final isbnQuery = search.replaceAll(isbnSeparators, '');
+    final searchIsbn = RegExp(r'^\d[\dXx]*$').hasMatch(isbnQuery);
+    final books = owned.where((book) {
+      return (status == null || book.status == status) &&
+          ('${book.title} ${book.author} ${book.isbn}'.toLowerCase().contains(
+                search,
+              ) ||
+              (searchIsbn &&
+                  book.isbn
+                      .replaceAll(isbnSeparators, '')
+                      .toLowerCase()
+                      .contains(isbnQuery)));
+    }).toList();
+    switch (order) {
+      case _LibraryOrder.library:
+        break;
+      case _LibraryOrder.title:
+        books.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+      case _LibraryOrder.author:
+        books.sort(
+          (a, b) => a.author.toLowerCase().compareTo(b.author.toLowerCase()),
+        );
+    }
+
+    final body = CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: heading(
+                        c,
+                        widget.selectForReading ? 'обери книгу' : 'бібліотека',
+                        size: 36,
+                      ),
+                    ),
+                    IconButton.outlined(
+                      tooltip: 'Сортувати книги',
+                      style: IconButton.styleFrom(
+                        backgroundColor: p.surface,
+                        side: BorderSide(color: p.outline),
+                      ),
+                      onPressed: () => chooseOrder(c),
+                      icon: const Icon(Icons.filter_list_rounded, size: 20),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${owned.length} КНИГ',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: p.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 11),
+                TextField(
+                  onChanged: (value) => setState(() => query = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'назва, автор, isbn',
+                    filled: true,
+                    fillColor: p.surface,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 13,
+                      horizontal: 14,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide(color: p.outline),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide(color: p.primary),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Pills<ReadingStatus?>(
+                  items: const {
+                    null: 'усі',
+                    ReadingStatus.reading: 'читаю',
+                    ReadingStatus.finished: 'прочитано',
+                    ReadingStatus.want: 'хочу',
+                    ReadingStatus.abandoned: 'dnf',
+                  },
+                  selected: status,
+                  onSelect: (value) => setState(() => status = value),
+                ),
+              ],
+            ),
           ),
         ),
-        Pills<ReadingStatus?>(
-          items: {
-            null: 'усі',
-            for (final v in ReadingStatus.values) v: v.label,
-          },
-          selected: status,
-          onSelect: (v) => setState(() => status = v),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          sliver: books.isEmpty
+              ? const SliverToBoxAdapter(
+                  child: EmptyState('Нічого не знайдено. Спробуй інший запит.'),
+                )
+              : BookGrid(
+                  books: books,
+                  sliver: true,
+                  onSelect: widget.selectForReading
+                      ? (book) => Navigator.pop(c, book)
+                      : null,
+                ),
         ),
-        if (books.isEmpty)
-          const EmptyState('Нічого не знайдено. Спробуй інший запит.')
-        else
-          BookGrid(books: books),
       ],
+    );
+
+    if (widget.inShell) return body;
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        top: false,
+        child: BookNavigation(bottomBar: widget.bookBottomBar, child: body),
+      ),
     );
   }
 }
 
 // Корінці мають вузькі місця на полиці. Вільний простір не розтягує книгу.
 class _SpineShelfRow extends StatelessWidget {
-  const _SpineShelfRow({required this.books});
+  const _SpineShelfRow({required this.books, required this.index});
+
   final List<Book> books;
+  final int index;
+
   @override
   Widget build(BuildContext c) => LayoutBuilder(
     builder: (c, constraints) {
-      final slotWidth = min(34.0, constraints.maxWidth / 8);
-      final remaining = max(
-        0.0,
+      final slotWidth = min(32.0, constraints.maxWidth / 9.4);
+      final decorationWidth = min(
+        64.0,
         constraints.maxWidth - books.length * slotWidth,
       );
-      final foxWidth = min(55.0, remaining);
       return Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          for (final b in books)
-            SizedBox(
-              key: ValueKey('shelf-spine-${b.id}'),
-              width: slotWidth,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: InkWell(
-                  onTap: () => openPage(c, BookPage(b.id)),
-                  child: Cover(
-                    b,
-                    width: slotWidth - 4,
-                    height: 112 + (b.title.length % 5) * 8,
-                    spine: true,
+          for (var i = 0; i <= books.length; i++) ...[
+            if (i == min(books.length, index.isEven ? 5 : 4) &&
+                decorationWidth >= 28)
+              SizedBox(
+                width: decorationWidth,
+                height: index % 3 == 2 ? 100 : 72,
+                child: _ShelfDecoration(
+                  index: index == 0 && books.length <= 4 ? 2 : index,
+                ),
+              ),
+            if (i < books.length)
+              SizedBox(
+                key: ValueKey('shelf-spine-${books[i].id}'),
+                width: slotWidth,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1),
+                  child: Transform.rotate(
+                    angle: i == 4 && index.isEven ? -.1 : 0,
+                    alignment: Alignment.bottomCenter,
+                    child: _ShelfSpine(
+                      book: books[i],
+                      height: 98 + ((i * 7 + index * 3) % 6) * 7.0,
+                      variant: i + index * 3,
+                    ),
                   ),
                 ),
               ),
-            ),
-          if (foxWidth >= 20)
-            SizedBox(
-              width: foxWidth,
-              height: 72,
-              child: Image.asset(
-                'assets/images/fox.png',
-                width: foxWidth,
-                height: 72,
-                fit: BoxFit.contain,
-                alignment: Alignment.bottomCenter,
-              ),
-            ),
+          ],
         ],
       );
     },
   );
+}
+
+class _ShelfSpine extends StatelessWidget {
+  const _ShelfSpine({
+    required this.book,
+    required this.height,
+    required this.variant,
+  });
+
+  final Book book;
+  final double height;
+  final int variant;
+
+  static const colorsBySpine = [
+    Color(0xFF2F5D5A),
+    Color(0xFFC84B72),
+    Color(0xFF7B2D20),
+    Color(0xFFC9784E),
+    Color(0xFF426587),
+    Color(0xFF2B3F6B),
+    Color(0xFF5C794E),
+    Color(0xFF654776),
+    Color(0xFFE0A53E),
+    Color(0xFF825371),
+  ];
+  static const gold = Color(0xFFE0A53E);
+
+  @override
+  Widget build(BuildContext c) {
+    final shade = colorsBySpine[variant % colorsBySpine.length];
+    return Semantics(
+      label: book.title,
+      button: true,
+      child: InkWell(
+        onTap: () => openBookPage(c, book.id),
+        borderRadius: BorderRadius.circular(3),
+        child: Container(
+          height: height,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(3),
+            gradient: LinearGradient(
+              colors: [
+                Color.alphaBlend(Colors.white24, shade),
+                shade,
+                shade,
+                Color.alphaBlend(Colors.black26, shade),
+              ],
+              stops: const [0, .16, .86, 1],
+            ),
+          ),
+          child: Column(
+            children: [
+              if (variant % 4 == 0)
+                const ColoredBox(
+                  color: gold,
+                  child: SizedBox(width: double.infinity, height: 18),
+                )
+              else ...[
+                const SizedBox(height: 7),
+                if (variant.isEven)
+                  const ColoredBox(
+                    color: gold,
+                    child: SizedBox(width: double.infinity, height: 2),
+                  )
+                else
+                  const Icon(Icons.circle, size: 6, color: gold),
+              ],
+              Expanded(
+                child: Center(
+                  child: RotatedBox(
+                    quarterTurns: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Text(
+                        book.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'PTSerif',
+                          color: shade == gold
+                              ? const Color(0xFF2A1620)
+                              : const Color(0xFFFFF1E0),
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const ColoredBox(
+                color: Color(0x99E0A53E),
+                child: SizedBox(width: double.infinity, height: 2),
+              ),
+              const SizedBox(height: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShelfDecoration extends StatelessWidget {
+  const _ShelfDecoration({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext c) {
+    return switch (index % 3) {
+      0 => Align(
+        alignment: Alignment.bottomCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.local_fire_department,
+              size: 15,
+              color: Color(0xFFE0A53E),
+            ),
+            Container(
+              width: 16,
+              height: 32,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF3E2),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ],
+        ),
+      ),
+      1 => Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          const Icon(Icons.coffee_outlined, size: 32, color: Color(0xFFC84B72)),
+          for (final color in const [
+            Color(0xFF2F5D5A),
+            Color(0xFFC84B72),
+            Color(0xFF654776),
+          ])
+            Container(
+              width: 49,
+              height: 7,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+        ],
+      ),
+      _ => Image.asset(
+        'assets/images/fox.png',
+        fit: BoxFit.contain,
+        alignment: Alignment.bottomCenter,
+        excludeFromSemantics: true,
+      ),
+    };
+  }
+}
+
+class _ShelfWallpaper extends CustomPainter {
+  const _ShelfWallpaper(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var row = 0; row * 49 < size.height; row++) {
+      for (double x = 5 + (row.isOdd ? 23 : 0); x < size.width; x += 46) {
+        final center = Offset(x, 12.0 + row * 49);
+        for (var petal = 0; petal < 5; petal++) {
+          final angle = petal * 2 * pi / 5;
+          canvas.drawCircle(
+            center + Offset(cos(angle), sin(angle)) * 3.5,
+            3,
+            paint,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ShelfWallpaper oldDelegate) => oldDelegate.color != color;
 }

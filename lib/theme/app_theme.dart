@@ -100,20 +100,27 @@ ThemeData libraryTheme(String key, Brightness system) {
         color: p[4],
       ),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p[1],
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
     appBarTheme: AppBarTheme(
+      toolbarHeight: 54,
+      centerTitle: true,
       backgroundColor: p[0],
       foregroundColor: p[4],
       elevation: 0,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
-        fontFamily: 'PTSerif',
-        fontSize: 23,
+        fontFamily: 'Nunito',
+        fontWeight: FontWeight.w800,
+        fontSize: 16,
         color: p[4],
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(44, 46),
+        minimumSize: const Size(44, 44),
         shape: const StadiumBorder(),
       ),
     ),
@@ -126,7 +133,7 @@ ThemeData libraryTheme(String key, Brightness system) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p[1],
-      contentPadding: const EdgeInsets.all(16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide(color: p[6]),

@@ -56,12 +56,12 @@ void main() {
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('зберегти читання'),
+        find.text('зберегти'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('зберегти читання'));
+      await tester.tap(find.text('зберегти'));
       await tester.pumpAndSettle();
       expect(store.book('demo-0')!.page, 250);
       expect(tester.takeException(), isNull);

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/library.dart';
+import '../auth/account_controller.dart';
 import '../data/transfer.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
@@ -523,41 +523,187 @@ class ThemePage extends StatelessWidget {
   );
 }
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  bool signingOut = false;
+
+  Future<void> signOut(BuildContext c, AccountController account) async {
+    final service = account.service;
+    if (service == null || signingOut) return;
+    setState(() => signingOut = true);
+    try {
+      final confirmed = await confirm(
+        c,
+        'Вийти з акаунта?',
+        'Щоб відкрити бібліотеку, увійди знову.',
+      );
+      if (!confirmed || !mounted) return;
+      await service.signOut();
+    } catch (_) {
+      if (c.mounted) message(c, 'Не вдалося вийти. Спробуй ще раз.');
+    } finally {
+      if (mounted) setState(() => signingOut = false);
+    }
+  }
+
+  Future<void> reminders(BuildContext c) async {
+    final store = LibraryScope.of(c);
+    await showModalBottomSheet<void>(
+      context: c,
+      builder: (sheet) => SafeArea(
+        child: StatefulBuilder(
+          builder: (c, update) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_none),
+                  title: const Text('Нагадування в застосунку'),
+                  value: store.data.reminderEnabled,
+                  onChanged: (value) {
+                    update(() => store.data.reminderEnabled = value);
+                    store.save();
+                  },
+                ),
+                ListTile(
+                  title: const Text('Час для читання'),
+                  trailing: Text(store.data.reminder),
+                  onTap: () async {
+                    final parts = store.data.reminder.split(':');
+                    final time = await showTimePicker(
+                      context: c,
+                      initialTime: TimeOfDay(
+                        hour: int.tryParse(parts.first) ?? 20,
+                        minute: int.tryParse(parts.last) ?? 30,
+                      ),
+                    );
+                    if (time == null || !c.mounted) return;
+                    update(
+                      () => store.data.reminder =
+                          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+                    );
+                    store.save();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext c) {
     final s = LibraryScope.of(c);
+    final account = AccountScope.maybeOf(c);
+    final user = account?.user;
+    final p = colors(c);
+
+    Widget item(
+      IconData icon,
+      String title, {
+      String? value,
+      VoidCallback? onTap,
+      bool bold = false,
+    }) => ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 13),
+      visualDensity: VisualDensity.compact,
+      leading: Icon(icon, color: p.primary, size: 20),
+      minLeadingWidth: 22,
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+        ),
+      ),
+      trailing: value == null && onTap == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (value != null)
+                  Text(
+                    value,
+                    style: TextStyle(color: p.onSurfaceVariant, fontSize: 13),
+                  ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 5),
+                  Icon(
+                    Icons.chevron_right,
+                    color: p.onSurfaceVariant,
+                    size: 17,
+                  ),
+                ],
+              ],
+            ),
+      onTap: onTap,
+    );
+
+    Widget group(String label, List<Widget> rows) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: p.onSurfaceVariant,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Material(
+          color: p.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(19),
+            side: BorderSide(color: p.outline),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (final (i, row) in rows.indexed) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    indent: 50,
+                    endIndent: 14,
+                    color: p.outline,
+                  ),
+                row,
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        heading(c, 'профіль'),
-        const SizedBox(height: 12),
-        const AccountTile(),
-        const SizedBox(height: 20),
         Row(
           children: [
-            CircleAvatar(
-              radius: 30,
-              backgroundColor: colors(c).primaryContainer,
-              child: Icon(
-                Icons.local_florist,
-                size: 34,
-                color: colors(c).primary,
+            const SizedBox(width: 48),
+            const Expanded(
+              child: Text(
+                'профіль',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  heading(c, s.data.name, size: 25),
-                  muted(c, 'моя бібліотека'),
-                ],
-              ),
-            ),
-            IconButton(
+            IconButton.outlined(
               tooltip: 'Змінити ім’я',
+              style: IconButton.styleFrom(
+                backgroundColor: p.surface,
+                side: BorderSide(color: p.outline),
+              ),
               icon: const Icon(Icons.edit_outlined),
               onPressed: () async {
                 final value = await editText(
@@ -566,7 +712,7 @@ class ProfilePage extends StatelessWidget {
                   'Ім’я',
                   initial: s.data.name,
                 );
-                if (value != null && value.trim().isNotEmpty) {
+                if (c.mounted && value != null && value.trim().isNotEmpty) {
                   s.data.name = value.trim();
                   s.save();
                 }
@@ -574,131 +720,137 @@ class ProfilePage extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 22),
-        Panel(
-          padding: 4,
-          child: Column(
+        const SizedBox(height: 15),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
             children: [
-              ListTile(
-                leading: const Icon(Icons.palette_outlined),
-                title: const Text('Тема'),
-                trailing: Text(themeNames[s.data.theme] ?? 'Цвіт'),
-                onTap: () => openPage(c, const ThemePage()),
-              ),
-              const ListTile(
-                leading: Icon(Icons.language),
-                title: Text('Мова'),
-                trailing: Text('Українська'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Panel(
-          padding: 4,
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.flag_outlined),
-                title: const Text('Цілі та виклики'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openPage(c, const GoalsPage()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.ac_unit),
-                title: const Text('Стрік і заморозки'),
-                trailing: Text('${s.freezeLeft} з 2'),
-                onTap: () => openPage(c, const StreakPage()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.format_quote),
-                title: const Text('Цитати та нотатки'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openPage(c, const EntriesPage()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.collections_bookmark_outlined),
-                title: const Text('Серії'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openPage(c, const SeriesPage()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.card_giftcard),
-                title: const Text('Вішліст'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openPage(c, const WishlistPage()),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Panel(
-          padding: 4,
-          child: Column(
-            children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.notifications_none),
-                title: const Text('Нагадування в застосунку'),
-                subtitle: const Text(
-                  'Показується в розділі «Сповіщення». Без системних push-сповіщень.',
-                ),
-                value: s.data.reminderEnabled,
-                onChanged: (v) {
-                  s.data.reminderEnabled = v;
-                  s.save();
-                },
-              ),
-              ListTile(
-                title: const Text('Час для читання'),
-                trailing: Text(s.data.reminder),
-                onTap: () async {
-                  final parts = s.data.reminder.split(':');
-                  final time = await showTimePicker(
-                    context: c,
-                    initialTime: TimeOfDay(
-                      hour: int.tryParse(parts.first) ?? 20,
-                      minute: int.tryParse(parts.last) ?? 30,
+              CircleAvatar(
+                radius: 38,
+                backgroundColor: p.primaryContainer,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(Icons.local_florist, size: 52, color: p.primary),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Color(0xFFE0A53E),
+                        shape: BoxShape.circle,
+                      ),
+                      child: SizedBox.square(dimension: 10),
                     ),
-                  );
-                  if (time != null) {
-                    s.data.reminder =
-                        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-                    s.save();
-                  }
-                },
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    heading(c, s.data.name, size: 27),
+                    muted(
+                      c,
+                      user?.email.isNotEmpty == true
+                          ? user!.email
+                          : 'моя бібліотека',
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        Panel(
-          padding: 4,
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.file_upload_outlined),
-                title: const Text('Імпорт із Goodreads (CSV)'),
-                onTap: () => importLibrary(c),
-              ),
-              ListTile(
-                leading: const Icon(Icons.file_download_outlined),
-                title: const Text('Експорт книг у CSV'),
-                onTap: () => exportLibrary(c),
-              ),
-              ListTile(
-                leading: const Icon(Icons.backup_outlined),
-                title: const Text('Повна резервна копія JSON'),
-                onTap: () => exportLibrary(c, backup: true),
-              ),
-              ListTile(
-                leading: const Icon(Icons.restore),
-                title: const Text('Відновити з JSON'),
-                onTap: () => importLibrary(c, backup: true),
-              ),
-            ],
+        const SizedBox(height: 17),
+        group('ВИГЛЯД', [
+          item(
+            Icons.palette_outlined,
+            'Тема',
+            value: themeNames[s.data.theme] ?? 'Цвіт',
+            onTap: () => openPage(c, const ThemePage()),
           ),
-        ),
-        const SizedBox(height: 16),
+          item(Icons.language, 'Мова', value: 'Українська'),
+        ]),
+        const SizedBox(height: 22),
+        group('ЧИТАННЯ', [
+          item(
+            Icons.notifications_none,
+            'Нагадування',
+            value: s.data.reminderEnabled ? s.data.reminder : 'Вимкнено',
+            onTap: () => reminders(c),
+          ),
+          item(
+            Icons.ac_unit,
+            'Заморозки стріку',
+            value: '${s.freezeLeft} з 2',
+            onTap: () => openPage(c, const StreakPage()),
+          ),
+          item(
+            Icons.calendar_today_outlined,
+            'Імпорт із Goodreads',
+            onTap: () => importLibrary(c),
+          ),
+          item(
+            Icons.copy_outlined,
+            'Експорт у CSV',
+            onTap: () => exportLibrary(c),
+          ),
+        ]),
+        if (account != null) ...[
+          const SizedBox(height: 22),
+          group('АКАУНТ', [
+            item(
+              Icons.account_circle_outlined,
+              user == null
+                  ? 'Увійти або зареєструватися'
+                  : 'Налаштування акаунта',
+              onTap: () => openPage(c, const AccountPage()),
+            ),
+            if (user != null)
+              item(
+                Icons.lock_outline,
+                signingOut ? 'Виходжу…' : 'Вийти',
+                bold: true,
+                onTap: signingOut ? null : () => signOut(c, account),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 22),
+        group('БІБЛІОТЕКА', [
+          item(
+            Icons.flag_outlined,
+            'Цілі та виклики',
+            onTap: () =>
+                openPage(c, GoalsPage(bottomBar: GoalsNavigation.of(c))),
+          ),
+          item(
+            Icons.format_quote,
+            'Цитати та нотатки',
+            onTap: () =>
+                openPage(c, EntriesPage(bottomBar: BookNavigation.of(c))),
+          ),
+          item(
+            Icons.collections_bookmark_outlined,
+            'Серії',
+            onTap: () => openPage(c, const SeriesPage()),
+          ),
+          item(
+            Icons.card_giftcard,
+            'Вішліст',
+            onTap: () =>
+                openPage(c, WishlistPage(bottomBar: BookNavigation.of(c))),
+          ),
+          item(
+            Icons.backup_outlined,
+            'Повна резервна копія JSON',
+            onTap: () => exportLibrary(c, backup: true),
+          ),
+          item(
+            Icons.restore,
+            'Відновити з JSON',
+            onTap: () => importLibrary(c, backup: true),
+          ),
+        ]),
+        const SizedBox(height: 14),
         muted(
           c,
           'Бібліотека зберігається у твоєму акаунті. JSON-копія містить книги, журнал, нотатки та власні обкладинки.',
@@ -709,74 +861,265 @@ class ProfilePage extends StatelessWidget {
 }
 
 class WishlistPage extends StatelessWidget {
-  const WishlistPage({super.key});
+  const WishlistPage({super.key, this.bottomBar});
+  final WidgetBuilder? bottomBar;
+
   @override
   Widget build(BuildContext c) {
     final s = LibraryScope.of(c);
-    final books = s.data.books.where((b) => b.wishlist).toList()
+    final p = colors(c);
+    final books = s.data.books.where((book) => book.wishlist).toList()
       ..sort((a, b) => b.priority.compareTo(a.priority));
-    return PageBody(
-      title: 'вішліст',
-      actions: [
-        IconButton(
-          tooltip: 'Поділитися списком',
-          icon: const Icon(Icons.ios_share),
-          onPressed: () => shareText(
-            c,
-            'Мій книжковий вішліст у mimbry:\n${books.map((b) => '• ${b.title} — ${b.author}${b.isbn.isEmpty ? '' : ' (ISBN ${b.isbn})'}').join('\n')}',
-          ),
-        ),
-        IconButton(
-          tooltip: 'Додати бажану книгу',
-          icon: const Icon(Icons.add),
-          onPressed: () => openPage(c, const BookEditor(wishlist: true)),
-        ),
-      ],
-      children: [
-        muted(c, '${books.length} книг · список бажань'),
-        if (books.isEmpty)
-          const EmptyState('Яку книжку хочеш отримати? Додай її через +.')
-        else
-          for (final b in books)
-            Panel(
+    final round = IconButton.styleFrom(
+      backgroundColor: p.surface,
+      side: BorderSide(color: p.outline),
+    );
+    void share() => shareText(
+      c,
+      'Мій книжковий вішліст у mimbry:\n${books.map((b) => '• ${b.title} — ${b.author}${b.isbn.isEmpty ? '' : ' (ISBN ${b.isbn})'}').join('\n')}',
+    );
+
+    return Scaffold(
+      bottomNavigationBar: bottomBar?.call(c),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Додати бажану книгу',
+        shape: const CircleBorder(),
+        backgroundColor: p.primary,
+        foregroundColor: p.onPrimary,
+        onPressed: () => openPage(c, const BookEditor(wishlist: true)),
+        child: const Icon(Icons.add, size: 29),
+      ),
+      body: SafeArea(
+        bottom: bottomBar == null,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 80),
+          children: [
+            Row(
+              children: [
+                IconButton.outlined(
+                  style: round,
+                  tooltip: 'Назад',
+                  onPressed: () => Navigator.maybePop(c),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                const Expanded(
+                  child: Text(
+                    'вішліст',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                IconButton.outlined(
+                  style: round,
+                  tooltip: 'Поділитися списком',
+                  onPressed: books.isEmpty ? null : share,
+                  icon: const Icon(Icons.ios_share),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _WishlistPanel(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BookRow(b, onTap: () => openPage(c, BookPage(b.id))),
+                  heading(c, 'Твій вішліст', size: 24),
+                  const SizedBox(height: 4),
+                  Text(
+                    'КНИГ У СПИСКУ · ${books.length}',
+                    style: TextStyle(
+                      color: p.onSurfaceVariant,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
-                      muted(c, 'ПРІОРИТЕТ'),
-                      const Spacer(),
-                      for (var i = 1; i <= 3; i++)
-                        IconButton(
-                          tooltip: 'Пріоритет $i',
-                          onPressed: () {
-                            b.priority = i;
-                            s.save();
-                          },
-                          icon: Icon(
-                            i <= b.priority
-                                ? Icons.local_florist
-                                : Icons.local_florist_outlined,
-                            color: colors(c).primary,
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: p.primaryContainer,
+                            borderRadius: BorderRadius.circular(23),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.list_alt_outlined,
+                                size: 18,
+                                color: p.onPrimaryContainer,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Текстовий список',
+                                  style: TextStyle(color: p.onPrimaryContainer),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 7),
+                      FilledButton(
+                        onPressed: books.isEmpty ? null : share,
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 11),
+                        ),
+                        child: const Text('поділитися'),
+                      ),
                     ],
-                  ),
-                  OutlinedButton(
-                    onPressed: () {
-                      b.wishlist = false;
-                      s.save();
-                    },
-                    child: const Text('вже маю — поставити на полицю'),
                   ),
                 ],
               ),
             ),
-        muted(
-          c,
-          'Можна поділитися текстовим списком. Онлайн-посилання та резервування подарунків потребують синхронізації й додаватимуться окремо.',
+            const SizedBox(height: 16),
+            if (books.isEmpty)
+              const EmptyState('Яку книжку хочеш отримати? Додай її через +.')
+            else
+              for (final book in books)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _WishlistPanel(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => openPage(
+                              c,
+                              BookPage(book.id, bottomBar: bottomBar),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 50,
+                                  height: 75,
+                                  child: FittedBox(
+                                    fit: BoxFit.cover,
+                                    child: Cover(book),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      heading(c, book.title, size: 18),
+                                      if (book.author.isNotEmpty)
+                                        muted(c, book.author),
+                                      if (book.price > 0) ...[
+                                        const SizedBox(height: 5),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: p.primaryContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${book.currency} ${book.price.toStringAsFixed(book.price % 1 == 0 ? 0 : 2).replaceAll('.', ',')}',
+                                            style: TextStyle(
+                                              color: p.onPrimaryContainer,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'ПРІОРИТЕТ',
+                              style: TextStyle(
+                                color: p.onSurfaceVariant,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                for (var i = 1; i <= 3; i++)
+                                  IconButton(
+                                    tooltip: 'Пріоритет $i',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 24,
+                                      height: 29,
+                                    ),
+                                    onPressed: () {
+                                      book.priority = i;
+                                      s.save();
+                                    },
+                                    icon: Icon(
+                                      Icons.local_florist,
+                                      size: 16,
+                                      color: i <= book.priority
+                                          ? p.primary
+                                          : p.outline,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            IconButton(
+                              tooltip: 'Вже маю — поставити на полицю',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                book.wishlist = false;
+                                s.save();
+                              },
+                              icon: Icon(
+                                Icons.shelves,
+                                size: 17,
+                                color: p.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+          ],
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _WishlistPanel extends StatelessWidget {
+  const _WishlistPanel({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = colors(c);
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border.all(color: p.outline),
+        borderRadius: BorderRadius.circular(21),
+      ),
+      child: child,
     );
   }
 }

@@ -58,7 +58,7 @@ class Panel extends StatelessWidget {
     padding: EdgeInsets.all(padding),
     decoration: BoxDecoration(
       color: color ?? colors(c).surface,
-      borderRadius: BorderRadius.circular(23),
+      borderRadius: BorderRadius.circular(17),
       border: Border.all(color: colors(c).outline),
     ),
     child: Material(type: MaterialType.transparency, child: child),
@@ -76,10 +76,23 @@ class PageBody extends StatelessWidget {
   final List<Widget> children, actions;
   @override
   Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(title: Text(title), actions: actions),
+    appBar: AppBar(
+      title: Text(title),
+      actions: actions,
+      leading: Navigator.canPop(c)
+          ? Center(
+              child: IconButton.outlined(
+                tooltip: MaterialLocalizations.of(c).backButtonTooltip,
+                onPressed: () => Navigator.maybePop(c),
+                icon: const Icon(Icons.chevron_left),
+                visualDensity: VisualDensity.compact,
+              ),
+            )
+          : null,
+    ),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
         children: [
           for (final child in children) ...[child, const SizedBox(height: 14)],
         ],
@@ -138,16 +151,42 @@ class Cover extends StatelessWidget {
           height: height,
           child: spine
               ? Container(
-                  color: color,
-                  padding: const EdgeInsets.all(4),
-                  child: RotatedBox(
-                    quarterTurns: 1,
-                    child: Text(
-                      book.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color.alphaBlend(Colors.black38, color),
+                        color,
+                        Color.alphaBlend(Colors.white24, color),
+                      ],
+                      stops: const [0, .32, 1],
                     ),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 7,
+                  ),
+                  child: Column(
+                    children: [
+                      Container(height: 1, color: const Color(0x99FFF1E0)),
+                      const SizedBox(height: 5),
+                      Expanded(
+                        child: RotatedBox(
+                          quarterTurns: 1,
+                          child: Text(
+                            book.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFFFFF1E0),
+                              fontFamily: 'PTSerif',
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(height: 2, color: const Color(0x99FFF1E0)),
+                    ],
                   ),
                 )
               : CoverFiles.isLocal(book.cover)
@@ -275,7 +314,11 @@ class Pills<T> extends StatelessWidget {
                     ? colors(c).onPrimary
                     : colors(c).onSurfaceVariant,
               ),
-              selectedColor: colors(c).primary,
+              selectedColor:
+                  colors(c).brightness == Brightness.light &&
+                      colors(c).primary == const Color(0xFF8E2F4F)
+                  ? const Color(0xFF4A2437)
+                  : colors(c).primary,
               backgroundColor: colors(c).surface,
               shape: const StadiumBorder(),
               side: BorderSide(color: colors(c).outline),
