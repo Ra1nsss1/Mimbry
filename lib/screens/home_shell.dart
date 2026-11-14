@@ -956,6 +956,11 @@ class _ShelvesPageState extends State<ShelvesPage> {
   static const modes = ['корінці', 'обкладинки', 'серії'];
   String mode = modes.first;
   ReadingStatus? status;
+  String? genre;
+  int cabinet = 0;
+  String genreKey(String value) =>
+      value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  static const booksPerCabinet = 24;
 
   @override
   Widget build(BuildContext c) {
@@ -965,9 +970,43 @@ class _ShelvesPageState extends State<ShelvesPage> {
     final store = LibraryScope.of(c);
     final p = colors(c);
     final owned = store.owned;
-    final books = owned
+    final genres = <String, String>{};
+    final genreCounts = <String, int>{};
+    final statusBooks = owned
         .where((book) => status == null || book.status == status)
         .toList();
+    for (final book in owned) {
+      final key = genreKey(book.genre);
+      genres.putIfAbsent(
+        key,
+        () => key.isEmpty
+            ? 'Без жанру'
+            : book.genre.trim().replaceAll(RegExp(r'\s+'), ' '),
+      );
+    }
+    for (final book in statusBooks) {
+      final key = genreKey(book.genre);
+      genreCounts[key] = (genreCounts[key] ?? 0) + 1;
+    }
+    final selectedGenre = genres.containsKey(genre) ? genre : null;
+    final genreKeys = genres.keys.toList()
+      ..sort(
+        (a, b) => a.isEmpty
+            ? (b.isEmpty ? 0 : 1)
+            : b.isEmpty
+            ? -1
+            : a.compareTo(b),
+      );
+    final books = statusBooks
+        .where(
+          (book) =>
+              selectedGenre == null || genreKey(book.genre) == selectedGenre,
+        )
+        .toList();
+    final cabinetCount = max(1, (books.length / booksPerCabinet).ceil());
+    final currentCabinet = cabinet.clamp(0, cabinetCount - 1);
+    final firstBook = currentCabinet * booksPerCabinet;
+    final lastBook = min(firstBook + booksPerCabinet, books.length);
     final seriesCount = owned
         .map((book) => book.series)
         .where((name) => name.isNotEmpty)
@@ -1062,8 +1101,66 @@ class _ShelvesPageState extends State<ShelvesPage> {
                   for (final value in ReadingStatus.values) value: value.label,
                 },
                 selected: status,
-                onSelect: (value) => setState(() => status = value),
+                onSelect: (value) => setState(() {
+                  status = value;
+                  cabinet = 0;
+                }),
               ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                key: ValueKey(
+                  'shelves-genre-$selectedGenre-${genreKeys.join('|')}',
+                ),
+                initialValue: selectedGenre,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Жанр'),
+                items: [
+                  DropdownMenuItem<String>(
+                    value: null,
+                    child: Text('Усі жанри · ${statusBooks.length}'),
+                  ),
+                  for (final key in genreKeys)
+                    DropdownMenuItem<String>(
+                      value: key,
+                      child: Text(
+                        '${genres[key]} · ${genreCounts[key] ?? 0}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (value) => setState(() {
+                  genre = value;
+                  cabinet = 0;
+                }),
+              ),
+              if (mode == 'корінці' && books.isNotEmpty)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Попередня шафа',
+                      onPressed: currentCabinet == 0
+                          ? null
+                          : () => setState(() => cabinet = currentCabinet - 1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Шафа ${currentCabinet + 1} із $cabinetCount',
+                        textAlign: TextAlign.center,
+                        semanticsLabel:
+                            'Шафа ${currentCabinet + 1} із $cabinetCount',
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Наступна шафа',
+                      onPressed: currentCabinet + 1 >= cabinetCount
+                          ? null
+                          : () => setState(() => cabinet = currentCabinet + 1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -1090,8 +1187,8 @@ class _ShelvesPageState extends State<ShelvesPage> {
                     : Column(
                         children: [
                           for (
-                            var offset = 0;
-                            offset < books.length;
+                            var offset = firstBook;
+                            offset < lastBook;
                             offset += 8
                           )
                             _ShelfBoard(
