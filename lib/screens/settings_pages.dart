@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../auth/account_controller.dart';
 import '../data/transfer.dart';
+import '../data/profile_avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
 import '../theme/app_theme.dart';
@@ -524,7 +528,8 @@ class ThemePage extends StatelessWidget {
 }
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.imagePicker});
+  final Future<Uint8List?> Function()? imagePicker;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -532,6 +537,49 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   bool signingOut = false;
+  bool updatingAvatar = false;
+  bool syncingAvatar = false;
+
+  Future<void> chooseAvatar() async {
+    if (updatingAvatar || syncingAvatar) return;
+    final store = LibraryScope.of(context);
+    setState(() => updatingAvatar = true);
+    try {
+      final Uint8List? bytes;
+      if (widget.imagePicker != null) {
+        bytes = await widget.imagePicker!();
+      } else {
+        final file = await FilePicker.pickFile(type: FileType.image);
+        bytes = file == null ? null : await file.readAsBytes();
+      }
+      if (bytes == null || !mounted) return;
+      final avatar = await encodeProfileAvatar(bytes);
+      if (!mounted) return;
+      store.data.avatar = avatar;
+      setState(() {
+        updatingAvatar = false;
+        syncingAvatar = true;
+      });
+      await store.save();
+      if (mounted && store.error != null) {
+        message(context, store.error!);
+      }
+    } catch (_) {
+      if (mounted) {
+        message(
+          context,
+          'Не вдалося додати фото. Обери зображення розміром до 20 МБ.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          updatingAvatar = false;
+          syncingAvatar = false;
+        });
+      }
+    }
+  }
 
   Future<void> signOut(BuildContext c, AccountController account) async {
     final service = account.service;
@@ -725,21 +773,73 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 38,
-                backgroundColor: p.primaryContainer,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(Icons.local_florist, size: 52, color: p.primary),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Color(0xFFE0A53E),
-                        shape: BoxShape.circle,
+              Tooltip(
+                message: 'Змінити аватарку',
+                child: Semantics(
+                  button: true,
+                  label: 'Змінити аватарку',
+                  child: InkWell(
+                    onTap: updatingAvatar || syncingAvatar
+                        ? null
+                        : chooseAvatar,
+                    customBorder: const CircleBorder(),
+                    child: SizedBox.square(
+                      dimension: 76,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipOval(
+                            child: ColoredBox(
+                              color: p.primaryContainer,
+                              child: Builder(
+                                builder: (c) {
+                                  final bytes = decodeProfileAvatar(
+                                    s.data.avatar,
+                                  );
+                                  final flower = Icon(
+                                    Icons.local_florist,
+                                    size: 52,
+                                    color: p.primary,
+                                  );
+                                  return bytes == null
+                                      ? flower
+                                      : Image.memory(
+                                          bytes,
+                                          fit: BoxFit.cover,
+                                          gaplessPlayback: true,
+                                          errorBuilder: (_, _, _) => flower,
+                                        );
+                                },
+                              ),
+                            ),
+                          ),
+                          if (updatingAvatar)
+                            const Center(
+                              child: SizedBox.square(
+                                dimension: 25,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          else
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: CircleAvatar(
+                                radius: 12,
+                                backgroundColor: p.primary,
+                                foregroundColor: p.onPrimary,
+                                child: const Icon(
+                                  Icons.add_a_photo_outlined,
+                                  size: 14,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      child: SizedBox.square(dimension: 10),
                     ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(width: 20),
@@ -754,6 +854,14 @@ class _ProfilePageState extends State<ProfilePage> {
                           ? user!.email
                           : 'моя бібліотека',
                     ),
+                    if (syncingAvatar)
+                      Text(
+                        'Збереження фото…',
+                        style: TextStyle(
+                          color: p.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
+                      ),
                   ],
                 ),
               ),

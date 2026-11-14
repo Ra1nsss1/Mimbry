@@ -212,6 +212,7 @@ class LibraryData {
   LibraryData({
     this.onboarded = false,
     this.name = 'читачу',
+    this.avatar = '',
     this.theme = 'blossom',
     this.goal = 40,
     this.goalYear = 0,
@@ -232,7 +233,7 @@ class LibraryData {
        challenges = challenges ?? [],
        readNotifications = readNotifications ?? [];
   bool onboarded, reminderEnabled;
-  String name, theme, reminder;
+  String name, theme, reminder, avatar;
   int goal, goalYear;
   List<Book> books;
   List<ReadingSession> sessions;
@@ -244,6 +245,7 @@ class LibraryData {
     'schema': 1,
     'onboarded': onboarded,
     'name': name,
+    'avatar': avatar,
     'theme': theme,
     'goal': goal,
     'goalYear': goalYear,
@@ -265,6 +267,7 @@ class LibraryData {
     return LibraryData(
       onboarded: j['onboarded'] == true,
       name: j['name'] as String? ?? 'читачу',
+      avatar: j['avatar'] as String? ?? '',
       theme: j['theme'] as String? ?? 'blossom',
       goal: (j['goal'] as num?)?.toInt() ?? 40,
       goalYear: (j['goalYear'] as num?)?.toInt() ?? DateTime.now().year,
