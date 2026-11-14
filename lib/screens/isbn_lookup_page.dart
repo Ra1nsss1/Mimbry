@@ -15,8 +15,10 @@ class IsbnLookupPage extends StatefulWidget {
     this.initialText,
     this.searchAuthor = false,
     this.autoSearch = false,
+    this.wishlist = false,
     this.catalog,
   });
+  final bool wishlist;
   final String initialIsbn;
   final String? initialText;
   final bool searchAuthor;
@@ -126,6 +128,7 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
       final saved = await openPage<String>(
         context,
         BookEditor(
+          wishlist: widget.wishlist,
           suggestion: book,
           initialCover: cover,
           catalogNotice: coverNotice,
@@ -177,8 +180,14 @@ class _IsbnLookupPageState extends State<IsbnLookupPage> {
     final saved = await openPage<String>(
       context,
       _textMode
-          ? BookEditor(title: _byAuthor ? '' : _isbn.text.trim())
-          : BookEditor(isbn: tryIsbn(_isbn.text) ?? _isbn.text.trim()),
+          ? BookEditor(
+              wishlist: widget.wishlist,
+              title: _byAuthor ? '' : _isbn.text.trim(),
+            )
+          : BookEditor(
+              wishlist: widget.wishlist,
+              isbn: tryIsbn(_isbn.text) ?? _isbn.text.trim(),
+            ),
     );
     if (saved != null && mounted) Navigator.pop(context, saved);
   }

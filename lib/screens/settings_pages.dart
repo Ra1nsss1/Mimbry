@@ -8,6 +8,7 @@ import '../data/transfer.dart';
 import '../data/profile_avatar.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
+import '../widgets/wishlist_sharing_panel.dart';
 import '../theme/app_theme.dart';
 import 'library_pages.dart';
 import 'reading_pages.dart';
@@ -982,11 +983,6 @@ class WishlistPage extends StatelessWidget {
       backgroundColor: p.surface,
       side: BorderSide(color: p.outline),
     );
-    void share() => shareText(
-      c,
-      'Мій книжковий вішліст у mimbry:\n${books.map((b) => '• ${b.title} — ${b.author}${b.isbn.isEmpty ? '' : ' (ISBN ${b.isbn})'}').join('\n')}',
-    );
-
     return Scaffold(
       bottomNavigationBar: bottomBar?.call(c),
       floatingActionButton: FloatingActionButton(
@@ -994,7 +990,7 @@ class WishlistPage extends StatelessWidget {
         shape: const CircleBorder(),
         backgroundColor: p.primary,
         foregroundColor: p.onPrimary,
-        onPressed: () => openPage(c, const BookEditor(wishlist: true)),
+        onPressed: () => openPage(c, const AddBookPage(wishlist: true)),
         child: const Icon(Icons.add, size: 29),
       ),
       body: SafeArea(
@@ -1017,73 +1013,11 @@ class WishlistPage extends StatelessWidget {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                 ),
-                IconButton.outlined(
-                  style: round,
-                  tooltip: 'Поділитися списком',
-                  onPressed: books.isEmpty ? null : share,
-                  icon: const Icon(Icons.ios_share),
-                ),
+                const SizedBox(width: 48),
               ],
             ),
             const SizedBox(height: 12),
-            _WishlistPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  heading(c, 'Твій вішліст', size: 24),
-                  const SizedBox(height: 4),
-                  Text(
-                    'КНИГ У СПИСКУ · ${books.length}',
-                    style: TextStyle(
-                      color: p.onSurfaceVariant,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.primaryContainer,
-                            borderRadius: BorderRadius.circular(23),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.list_alt_outlined,
-                                size: 18,
-                                color: p.onPrimaryContainer,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'Текстовий список',
-                                  style: TextStyle(color: p.onPrimaryContainer),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      FilledButton(
-                        onPressed: books.isEmpty ? null : share,
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 11),
-                        ),
-                        child: const Text('поділитися'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            const WishlistSharingPanel(),
             const SizedBox(height: 16),
             if (books.isEmpty)
               const EmptyState('Яку книжку хочеш отримати? Додай її через +.')

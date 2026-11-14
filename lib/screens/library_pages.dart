@@ -15,7 +15,13 @@ import 'reading_pages.dart';
 import 'isbn_lookup_page.dart';
 
 class AddBookPage extends StatefulWidget {
-  const AddBookPage({super.key, this.bottomBar, this.catalog});
+  const AddBookPage({
+    super.key,
+    this.bottomBar,
+    this.catalog,
+    this.wishlist = false,
+  });
+  final bool wishlist;
   final WidgetBuilder? bottomBar;
   final BookCatalog? catalog;
 
@@ -113,7 +119,11 @@ class _AddBookPageState extends State<AddBookPage> {
       if (!mounted) return;
       await openPage<String>(
         context,
-        BookEditor(suggestion: book, initialCover: cover),
+        BookEditor(
+          suggestion: book,
+          initialCover: cover,
+          wishlist: widget.wishlist,
+        ),
       );
     } finally {
       if (mounted) setState(() => opening = false);
@@ -175,11 +185,14 @@ class _AddBookPageState extends State<AddBookPage> {
             Stack(
               alignment: Alignment.center,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 46),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 46),
                   child: Text(
-                    'додати книгу',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    widget.wishlist ? 'додати у вішліст' : 'додати книгу',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 Align(
@@ -311,7 +324,8 @@ class _AddBookPageState extends State<AddBookPage> {
                 ),
                 subtitle: const Text('камера знайде книгу за ISBN'),
                 trailing: Icon(Icons.chevron_right, color: p.primary),
-                onTap: () => openPage(c, const ScannerPage()),
+                onTap: () =>
+                    openPage(c, ScannerPage(wishlist: widget.wishlist)),
               ),
             ),
             const SizedBox(height: 12),
@@ -319,6 +333,7 @@ class _AddBookPageState extends State<AddBookPage> {
               onPressed: () => openPage(
                 c,
                 BookEditor(
+                  wishlist: widget.wishlist,
                   title:
                       field == 'автор' ||
                           field == 'isbn' ||
@@ -431,7 +446,13 @@ class _AddSearchRow extends StatelessWidget {
 }
 
 class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key, this.initialIsbn, this.catalog});
+  const ScannerPage({
+    super.key,
+    this.initialIsbn,
+    this.catalog,
+    this.wishlist = false,
+  });
+  final bool wishlist;
   final String? initialIsbn;
   final BookCatalog? catalog;
 
@@ -563,6 +584,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final saved = await openPage<String>(
       context,
       BookEditor(
+        wishlist: widget.wishlist,
         isbn: isbn ?? '',
         suggestion: book,
         initialCover: cover,
@@ -625,6 +647,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             ? total
             : null,
         status: status,
+        wishlist: widget.wishlist,
         format: format,
         price: amount,
         purchased: purchased,
@@ -866,6 +889,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                                           openPage(
                                             c,
                                             IsbnLookupPage(
+                                              wishlist: widget.wishlist,
                                               initialText: book.title,
                                               autoSearch: true,
                                             ),
