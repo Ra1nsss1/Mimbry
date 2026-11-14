@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/library.dart';
+import '../models/isbn.dart';
+import 'csv_import_preview.dart';
 import 'cover_files.dart';
 
 // Єдине джерело даних для всіх екранів. Зміни записуються послідовно,
@@ -198,6 +200,8 @@ class LibraryStore extends ChangeNotifier {
     }
     validateBook(b);
     final i = data.books.indexWhere((v) => v.id == b.id);
+    final wasFinished =
+        i >= 0 && data.books[i].status == ReadingStatus.finished;
     if (i < 0) {
       data.books.add(b);
     } else {
@@ -205,7 +209,7 @@ class LibraryStore extends ChangeNotifier {
     }
     if (b.status == ReadingStatus.finished) {
       b.page = b.pages;
-      b.finished ??= DateTime.now();
+      if (!wasFinished) b.finished ??= DateTime.now();
     }
     await save();
   }
@@ -222,10 +226,11 @@ class LibraryStore extends ChangeNotifier {
   }
 
   Future<void> changeStatus(Book b, ReadingStatus status) async {
+    final wasFinished = b.status == ReadingStatus.finished;
     b.status = status;
     if (status == ReadingStatus.finished) {
       b.page = b.pages;
-      b.finished ??= DateTime.now();
+      if (!wasFinished) b.finished ??= DateTime.now();
     } else {
       b.finished = null;
     }
@@ -342,7 +347,7 @@ class LibraryStore extends ChangeNotifier {
     return '\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}';
   }
 
-  Future<int> importCsv(String source) async {
+  CsvImportPreview previewCsv(String source) {
     final rows = parseCsv(source.replaceFirst('\uFEFF', ''));
     if (rows.length < 2) throw const FormatException('CSV порожній');
     final header = rows.first.map((s) => s.trim().toLowerCase()).toList();
@@ -355,26 +360,67 @@ class LibraryStore extends ChangeNotifier {
     }
 
     final additions = <Book>[];
-    final existing = data.books
-        .map((b) => '${b.title.toLowerCase()}|${b.author.toLowerCase()}')
+    String normalize(String text) =>
+        text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    String identity(String title, String author) =>
+        '${normalize(title)}|${normalize(author)}';
+    final existing = data.books.map((b) => identity(b.title, b.author)).toSet();
+    final isbns = data.books
+        .map((b) => tryIsbn(b.isbn))
+        .whereType<String>()
         .toSet();
+    final skipped = <String>[];
+    final warnings = <String>[];
+    var rowNumber = 1;
     for (final r in rows.skip(1)) {
       final title = field(r, 'title');
       final author = field(r, 'author');
-      if (title.isEmpty ||
-          !existing.add('${title.toLowerCase()}|${author.toLowerCase()}')) {
+      rowNumber++;
+      if (title.isEmpty) {
+        skipped.add('Рядок $rowNumber: немає назви.');
         continue;
       }
-      final shelf = field(r, 'exclusive shelf');
+      String cleanIsbn(String value) =>
+          value.replaceAll(RegExp('[^0-9Xx]'), '');
+      final rawIsbn = cleanIsbn(field(r, 'isbn13'));
+      final fallbackIsbn = cleanIsbn(field(r, 'isbn'));
+      final isbn = tryIsbn(rawIsbn) ?? tryIsbn(fallbackIsbn);
+      final key = identity(title, author);
+      if ((isbn != null && isbns.contains(isbn)) || existing.contains(key)) {
+        skipped.add('$title — уже є у бібліотеці або повторюється у файлі.');
+        continue;
+      }
+      existing.add(key);
+      if (isbn != null) isbns.add(isbn);
+      if (isbn == null && (rawIsbn.isNotEmpty || fallbackIsbn.isNotEmpty)) {
+        warnings.add('$title — ISBN некоректний; книгу буде додано без ISBN.');
+      }
+      final shelf = field(r, 'exclusive shelf').toLowerCase();
       final status = shelf == 'read'
           ? ReadingStatus.finished
           : shelf == 'currently-reading'
           ? ReadingStatus.reading
-          : shelf == 'dnf'
+          : (shelf == 'dnf' || shelf == 'did-not-finish')
           ? ReadingStatus.abandoned
           : ReadingStatus.want;
-      final pages = max(1, int.tryParse(field(r, 'number of pages')) ?? 300);
+      final rawPages = int.tryParse(field(r, 'number of pages'));
+      final pages = rawPages != null && rawPages > 0 ? rawPages : 300;
+      if (rawPages == null || rawPages < 1) {
+        warnings.add(
+          '$title — кількість сторінок відсутня або некоректна; тимчасово 300.',
+        );
+      }
       final dateText = field(r, 'date read').replaceAll('/', '-');
+      final rawRating = double.tryParse(field(r, 'my rating'));
+      final rating = rawRating != null && rawRating.isFinite
+          ? rawRating.round().clamp(0, 5)
+          : 0;
+      final finished = DateTime.tryParse(dateText);
+      if (status == ReadingStatus.finished && finished == null) {
+        warnings.add(
+          '$title — немає дати завершення; книга не потрапить до підсумків конкретного року.',
+        );
+      }
       // Без дати завершення книга не зараховується до довільного року.
       additions.add(
         Book(
@@ -384,9 +430,9 @@ class LibraryStore extends ChangeNotifier {
           pages: pages,
           page: status == ReadingStatus.finished ? pages : 0,
           status: status,
-          isbn: field(r, 'isbn13').replaceAll(RegExp('[^0-9Xx]'), ''),
-          rating: (int.tryParse(field(r, 'my rating')) ?? 0).clamp(0, 5),
-          finished: DateTime.tryParse(dateText),
+          isbn: isbn ?? '',
+          rating: rating,
+          finished: status == ReadingStatus.finished ? finished : null,
           series: field(r, 'series'),
           number: max(1, int.tryParse(field(r, 'series number')) ?? 1),
           seriesTotal: int.tryParse(field(r, 'series total')),
@@ -394,9 +440,19 @@ class LibraryStore extends ChangeNotifier {
         ),
       );
     }
-    data.books.addAll(additions);
+    return CsvImportPreview(
+      additions: additions,
+      skipped: skipped,
+      warnings: warnings,
+    );
+  }
+
+  Future<int> importCsv(String source) async {
+    final preview = previewCsv(source);
+    if (preview.additions.isEmpty) return 0;
+    data.books.addAll(preview.additions);
     await save();
-    return additions.length;
+    return preview.additions.length;
   }
 }
 
