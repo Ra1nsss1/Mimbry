@@ -5,8 +5,16 @@ class CsvImportPreview {
     required this.additions,
     required this.skipped,
     required this.warnings,
+    this.targets = const [],
+    this.missingPages = const {},
+    this.entries = const [],
+    this.seriesHints = const {},
   });
   final List<Book> additions;
   final List<String> skipped;
   final List<String> warnings;
+  final List<Book> targets;
+  final Set<String> missingPages;
+  final List<BookEntry> entries;
+  final Map<String, ({String name, int number, int? total})> seriesHints;
 }

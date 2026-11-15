@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../models/library.dart';
+import '../data/book_genres.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
 import 'library_pages.dart';
@@ -958,8 +959,11 @@ class _ShelvesPageState extends State<ShelvesPage> {
   ReadingStatus? status;
   String? genre;
   int cabinet = 0;
-  String genreKey(String value) =>
-      value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  List<String> genreNames(String value) {
+    final names = splitBookGenres(value);
+    return names.isEmpty ? [''] : names;
+  }
+
   static const booksPerCabinet = 24;
 
   @override
@@ -976,17 +980,14 @@ class _ShelvesPageState extends State<ShelvesPage> {
         .where((book) => status == null || book.status == status)
         .toList();
     for (final book in owned) {
-      final key = genreKey(book.genre);
-      genres.putIfAbsent(
-        key,
-        () => key.isEmpty
-            ? 'Без жанру'
-            : book.genre.trim().replaceAll(RegExp(r'\s+'), ' '),
-      );
+      for (final name in genreNames(book.genre)) {
+        genres.putIfAbsent(name, () => name.isEmpty ? 'Без жанру' : name);
+      }
     }
     for (final book in statusBooks) {
-      final key = genreKey(book.genre);
-      genreCounts[key] = (genreCounts[key] ?? 0) + 1;
+      for (final name in genreNames(book.genre)) {
+        genreCounts[name] = (genreCounts[name] ?? 0) + 1;
+      }
     }
     final selectedGenre = genres.containsKey(genre) ? genre : null;
     final genreKeys = genres.keys.toList()
@@ -1000,7 +1001,8 @@ class _ShelvesPageState extends State<ShelvesPage> {
     final books = statusBooks
         .where(
           (book) =>
-              selectedGenre == null || genreKey(book.genre) == selectedGenre,
+              selectedGenre == null ||
+              genreNames(book.genre).contains(selectedGenre),
         )
         .toList();
     final cabinetCount = max(1, (books.length / booksPerCabinet).ceil());

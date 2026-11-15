@@ -1,3 +1,31 @@
+/// One entry per genre; keep custom names and subgenres without guessing synonyms.
+List<String> splitBookGenres(String value) {
+  final result = <String, String>{};
+  for (final part in value.split(RegExp(r'[,;|/\n\r]+'))) {
+    final name = part.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.isEmpty) continue;
+    final key = name.toLowerCase();
+    result.putIfAbsent(key, () => key[0].toUpperCase() + key.substring(1));
+  }
+  return result.values.toList();
+}
+
+/// Each book contributes at most once to each of its genres.
+Map<String, int> countBookGenres(
+  Iterable<String> values, {
+  bool includeUnknown = false,
+}) {
+  final counts = <String, int>{};
+  for (final value in values) {
+    final names = splitBookGenres(value);
+    if (names.isEmpty && includeUnknown) names.add('Без жанру');
+    for (final name in names) {
+      counts.update(name, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
+  return counts;
+}
+
 // Категорії провайдерів не завжди є жанрами. Невідомі теми на кшталт
 // «Book clubs (Discussion groups)» показуємо як категорії, не як жанр.
 String catalogGenre(Iterable<String> categories) {

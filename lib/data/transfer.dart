@@ -1,3 +1,4 @@
+import '../screens/goodreads_enrichment_page.dart';
 import '../models/library.dart';
 
 import 'dart:convert';
@@ -72,14 +73,17 @@ Future<void> importLibrary(BuildContext c, {bool backup = false}) async {
         ),
       );
       if (approved != true || !c.mounted) return;
-      final count = await store.importCsv(source);
-      if (c.mounted) {
-        message(
-          c,
-          store.error ??
-              'Додано книг: $count. Пропущено: ${preview.skipped.length}.',
-        );
+      final imported = await store.importCsvReport(source);
+      if (!c.mounted) return;
+      if (store.error != null) {
+        message(c, store.error!);
+        return;
       }
+      await Navigator.of(c).push<void>(
+        MaterialPageRoute(
+          builder: (_) => GoodreadsEnrichmentPage(imported: imported),
+        ),
+      );
     }
   } catch (e) {
     if (c.mounted) message(c, 'Не вдалося імпортувати: $e');
@@ -97,10 +101,14 @@ class CsvImportPreviewPage extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: FilledButton(
-          onPressed: preview.additions.isEmpty
+          onPressed: preview.targets.isEmpty
               ? null
               : () => Navigator.pop(c, true),
-          child: Text('Імпортувати · ${preview.additions.length}'),
+          child: Text(
+            preview.additions.isEmpty
+                ? 'Доповнити наявні книги'
+                : 'Імпортувати · ${preview.additions.length}',
+          ),
         ),
       ),
     ),
@@ -112,7 +120,7 @@ class CsvImportPreviewPage extends StatelessWidget {
         Text('Буде пропущено: ${preview.skipped.length}'),
         const SizedBox(height: 12),
         const Text(
-          'Наявні книги залишаться без змін. Дублікати перевіряються за ISBN та назвою з автором. Обкладинок і жанрів у стандартному експорті Goodreads немає.',
+          'Наявні книги не дублюються. Після імпорту можна окремо доповнити лише порожні поля з каталогів. Дублікати перевіряються за ISBN та назвою з автором. Обкладинок і жанрів у стандартному експорті Goodreads немає.',
         ),
         if (preview.warnings.isNotEmpty)
           ExpansionTile(

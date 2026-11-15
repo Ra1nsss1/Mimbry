@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/library.dart';
 import '../data/transfer.dart';
+import '../data/book_genres.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
 import 'library_pages.dart';
@@ -1008,11 +1009,10 @@ class _YearStatisticsPageState extends State<YearStatisticsPage> {
       for (var month = 1; month <= 12; month++)
         books.where((b) => b.finished?.month == month).length,
     ];
-    final genres = <String, int>{};
-    for (final b in books) {
-      final name = b.genre.isEmpty ? 'без жанру' : b.genre;
-      genres[name] = (genres[name] ?? 0) + 1;
-    }
+    final genres = countBookGenres(
+      books.map((b) => b.genre),
+      includeUnknown: true,
+    );
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       children: [
@@ -1771,11 +1771,7 @@ class _MonthPageState extends State<MonthPage> {
         .where((session) => session.pages > 0)
         .map((session) => dayKey(session.date))
         .toSet();
-    final genres = <String, int>{};
-    for (final book in books) {
-      if (book.genre.trim().isEmpty) continue;
-      genres.update(book.genre.trim(), (count) => count + 1, ifAbsent: () => 1);
-    }
+    final genres = countBookGenres(books.map((book) => book.genre));
     final rankedGenres = genres.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final featured = books.firstOrNull;
@@ -2132,7 +2128,7 @@ class _YearBookRecap extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final genres = rank(books.map((book) => book.genre));
+    final genres = rank(books.expand((book) => splitBookGenres(book.genre)));
     final authors = rank(books.map((book) => book.author));
     final selected = winner;
     Widget caption(String text) => Text(

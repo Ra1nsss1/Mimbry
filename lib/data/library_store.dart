@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -8,7 +9,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/library.dart';
 import '../models/isbn.dart';
 import 'csv_import_preview.dart';
+import 'goodreads_details.dart';
+import 'series_consistency.dart';
 import 'cover_files.dart';
+import 'library_save_error.dart';
+import 'cloud_covers.dart';
 
 // Єдине джерело даних для всіх екранів. Зміни записуються послідовно,
 // щоб швидкі натискання не перезаписали новішу версію старішою.
@@ -32,16 +37,31 @@ class LibraryStore extends ChangeNotifier {
   final SupabaseClient? cloud;
   final String? ownerId;
   int? _revision;
+  CloudCovers? _coverStorage;
+  CloudCovers get _cloudImages =>
+      _coverStorage ??= CloudCovers(cloud!, ownerId!, covers);
+  int get legacyCoverCount => cloud == null
+      ? 0
+      : data.books
+            .map((b) => b.cover)
+            .toSet()
+            .where(
+              (r) =>
+                  _cloudImages.legacy.contains(r) &&
+                  !_cloudImages.paths.containsKey(r),
+            )
+            .length;
 
   Future<void> _loadCloud() async {
-    final row = await cloud!
-        .from('user_libraries')
-        .select('payload, revision')
-        .eq('user_id', ownerId!)
-        .maybeSingle();
+    final row = await cloud!.rpc('load_library_v2');
     if (row != null) {
       final payload = Map<String, dynamic>.from(row['payload'] as Map);
-      data = await _decodeBackup(payload);
+      _cloudImages.hydrate(payload['coverStorage'], row['legacyCovers']);
+      data = await _decodeBackup(
+        payload,
+        repairLegacySeries: true,
+        restoreImages: false,
+      );
       _revision = (row['revision'] as num).toInt();
       return;
     }
@@ -56,35 +76,84 @@ class LibraryStore extends ChangeNotifier {
   }
 
   Future<void> _saveCloud(Map<String, dynamic> snapshot) async {
-    final books = (snapshot['books'] as List).cast<Map<String, dynamic>>();
-    final payload = {
-      ...snapshot,
-      'coverFiles': await covers.backup(
-        books.map((book) => book['cover'] as String),
-      ),
-    };
-    final revision = _revision;
-    if (revision == null) {
-      await cloud!.from('user_libraries').insert({
-        'user_id': ownerId!,
-        'payload': payload,
-      });
-      _revision = 1;
-    } else {
-      final changed = await cloud!
-          .from('user_libraries')
-          .update({'payload': payload, 'revision': revision + 1})
-          .eq('user_id', ownerId!)
-          .eq('revision', revision)
-          .select('revision')
-          .maybeSingle();
-      if (changed == null) {
+    final refs = (snapshot['books'] as List)
+        .cast<Map<String, dynamic>>()
+        .map((b) => b['cover'] as String)
+        .where(CoverFiles.isLocal)
+        .toSet();
+    for (final ref in refs) {
+      await _cloudImages.upload(ref);
+    }
+    try {
+      final revision = await cloud!
+          .rpc(
+            'save_library_v2',
+            params: {
+              'p_snapshot': {
+                ...snapshot,
+                'coverStorage': _cloudImages.manifest(refs),
+              },
+              'p_expected_revision': _revision,
+            },
+          )
+          .timeout(const Duration(seconds: 45));
+      _revision = (revision as num).toInt();
+    } on PostgrestException catch (e) {
+      if (e.code == '40001' || e.code == '23505') {
         throw const FormatException(
-          'Бібліотека вже змінилася на іншому пристрої. Збережи JSON-копію перед повторним відкриттям.',
+          'Бібліотека змінилася на іншому пристрої. Повторно відкрий її перед наступним доповненням.',
         );
       }
-      _revision = revision + 1;
+      if (e.code == 'PGRST202' || e.code == '42883') {
+        throw const FormatException(
+          'Виконай міграцію storage_library у Supabase перед збереженням.',
+        );
+      }
+      rethrow;
     }
+  }
+
+  Future<int> migrateCloudCovers({
+    required bool Function() cancelled,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    if (cloud == null) return 0;
+    // Commit any previously uploaded but not yet published paths first.
+    await save();
+    if (error != null) throw FormatException(error!);
+    final pending = data.books
+        .map((b) => b.cover)
+        .toSet()
+        .where(
+          (ref) =>
+              _cloudImages.legacy.contains(ref) &&
+              !_cloudImages.paths.containsKey(ref),
+        )
+        .toList();
+    var done = 0;
+    var dirty = false;
+    try {
+      for (final ref in pending) {
+        if (cancelled()) break;
+        onProgress?.call(done, pending.length);
+        await _cloudImages.upload(ref, migrate: true);
+        done++;
+        dirty = true;
+        onProgress?.call(done, pending.length);
+        if (done % 5 == 0) {
+          await save();
+          if (error != null) throw FormatException(error!);
+          dirty = false;
+        }
+      }
+    } finally {
+      if (dirty) {
+        await save();
+        if (error != null) throw FormatException(error!);
+      }
+    }
+    notifyListeners();
+    return done;
   }
 
   Future<void> load() async {
@@ -124,9 +193,7 @@ class LibraryStore extends ChangeNotifier {
         }
         error = null;
       } catch (e) {
-        error = e is FormatException
-            ? e.message
-            : 'Не вдалося зберегти зміни. Перевір з’єднання і спробуй ще раз.';
+        error = librarySaveError(e);
       }
       notifyListeners();
     });
@@ -267,8 +334,26 @@ class LibraryStore extends ChangeNotifier {
     await save();
   }
 
-  Future<LibraryData> _decodeBackup(Map<String, dynamic> json) async {
+  Future<LibraryData> _decodeBackup(
+    Map<String, dynamic> json, {
+    bool repairLegacySeries = false,
+    bool restoreImages = true,
+  }) async {
     final restored = LibraryData.fromJson(json);
+    if (repairLegacySeries) {
+      for (final book in restored.books) {
+        repairSeriesTotal(book);
+      }
+    }
+    for (final book in restored.books) {
+      try {
+        validateBook(book);
+      } on FormatException {
+        throw FormatException(
+          'Перевір книгу «${book.title}»: сторінки ${book.page}/${book.pages}, оцінка ${book.rating}, номер у серії ${book.number}, усього ${book.seriesTotal ?? 'невідомо'}, ціна ${book.price}.',
+        );
+      }
+    }
     validateLibrary(restored);
     if (restored.books.map((b) => b.id).toSet().length !=
         restored.books.length) {
@@ -284,10 +369,12 @@ class LibraryStore extends ChangeNotifier {
         throw const FormatException('Некоректні дані книги');
       }
     }
-    final replacements = await covers.restore(
-      restored.books.map((b) => b.cover),
-      json['coverFiles'],
-    );
+    final replacements = restoreImages
+        ? await covers.restore(
+            restored.books.map((b) => b.cover),
+            json['coverFiles'],
+          )
+        : <String, String>{};
     for (final b in restored.books) {
       b.cover = replacements[b.cover] ?? b.cover;
     }
@@ -297,6 +384,10 @@ class LibraryStore extends ChangeNotifier {
   Future<void> restoreJson(String source) async {
     data = await _decodeBackup(jsonDecode(source) as Map<String, dynamic>);
     data.onboarded = true;
+    if (cloud != null) {
+      _cloudImages.paths.clear();
+      _cloudImages.legacy.clear();
+    }
     await save();
   }
 
@@ -360,6 +451,10 @@ class LibraryStore extends ChangeNotifier {
     }
 
     final additions = <Book>[];
+    final targets = <String, Book>{};
+    final missingPages = <String>{};
+    final entries = <BookEntry>[];
+    final seriesHints = <String, ({String name, int number, int? total})>{};
     String normalize(String text) =>
         text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     String identity(String title, String author) =>
@@ -371,6 +466,28 @@ class LibraryStore extends ChangeNotifier {
         .toSet();
     final skipped = <String>[];
     final warnings = <String>[];
+    final entryKeys = data.entries
+        .map((e) => '${e.bookId}|${e.kind}|${e.text}')
+        .toSet();
+    void importNotes(Book book, List<String> row) {
+      for (final name in ['my review', 'private notes']) {
+        final value = field(row, name);
+        if (value.isEmpty) continue;
+        final text =
+            '${name == 'my review' ? 'Відгук Goodreads' : 'Приватна нотатка Goodreads'}\n$value';
+        if (entryKeys.add('${book.id}|нотатки|$text')) {
+          entries.add(
+            BookEntry(
+              id: '${newId()}-csv-${entries.length}',
+              bookId: book.id,
+              kind: 'нотатки',
+              text: text,
+            ),
+          );
+        }
+      }
+    }
+
     var rowNumber = 1;
     for (final r in rows.skip(1)) {
       final title = field(r, 'title');
@@ -387,6 +504,30 @@ class LibraryStore extends ChangeNotifier {
       final isbn = tryIsbn(rawIsbn) ?? tryIsbn(fallbackIsbn);
       final key = identity(title, author);
       if ((isbn != null && isbns.contains(isbn)) || existing.contains(key)) {
+        final duplicate = [...data.books, ...additions]
+            .where(
+              (b) =>
+                  (isbn != null && tryIsbn(b.isbn) == isbn) ||
+                  identity(b.title, b.author) == key,
+            )
+            .firstOrNull;
+        if (duplicate != null) {
+          targets[duplicate.id] = duplicate;
+          importNotes(duplicate, r);
+          final hint = goodreadsSeries(title);
+          final name = field(r, 'series').isEmpty
+              ? hint?.name ?? ''
+              : field(r, 'series');
+          if (name.isNotEmpty) {
+            seriesHints[duplicate.id] = (
+              name: name,
+              number:
+                  (int.tryParse(field(r, 'series number')) ?? hint?.number ?? 1)
+                      .clamp(1, 100),
+              total: int.tryParse(field(r, 'series total')),
+            );
+          }
+        }
         skipped.add('$title — уже є у бібліотеці або повторюється у файлі.');
         continue;
       }
@@ -422,38 +563,87 @@ class LibraryStore extends ChangeNotifier {
         );
       }
       // Без дати завершення книга не зараховується до довільного року.
-      additions.add(
-        Book(
-          id: '${newId()}-${additions.length}',
-          title: title,
-          author: author,
-          pages: pages,
-          page: status == ReadingStatus.finished ? pages : 0,
-          status: status,
-          isbn: isbn ?? '',
-          rating: rating,
-          finished: status == ReadingStatus.finished ? finished : null,
-          series: field(r, 'series'),
-          number: max(1, int.tryParse(field(r, 'series number')) ?? 1),
-          seriesTotal: int.tryParse(field(r, 'series total')),
-          genre: field(r, 'genre'),
-        ),
+      final seriesHint = goodreadsSeries(title);
+      if (RegExp(r',\s*#0\)\s*$').hasMatch(title)) {
+        warnings.add(
+          '$title — це приквел із номером 0. Нумерація в mimbry починається з 1; перевір серію вручну.',
+        );
+      }
+      final explicitSeries = field(r, 'series');
+      final explicitNumber = int.tryParse(field(r, 'series number'));
+      final number =
+          (explicitNumber ??
+                  (explicitSeries.isEmpty ? seriesHint?.number : null) ??
+                  1)
+              .clamp(1, 100);
+      final total = int.tryParse(field(r, 'series total'));
+      final importedBook = Book(
+        id: '${newId()}-${additions.length}',
+        title: title,
+        author: author,
+        pages: pages,
+        page: status == ReadingStatus.finished ? pages : 0,
+        status: status,
+        isbn: isbn ?? '',
+        rating: rating,
+        finished: status == ReadingStatus.finished ? finished : null,
+        series: explicitSeries.isEmpty
+            ? seriesHint?.name ?? ''
+            : explicitSeries,
+        number: number,
+        seriesTotal: total != null && total >= number && total <= 100
+            ? total
+            : null,
+        genre: field(r, 'genre'),
+        format: switch (field(r, 'binding').toLowerCase()) {
+          'kindle edition' || 'ebook' => 'ebook',
+          'audible audio' || 'audiobook' || 'audio cd' => 'аудіо',
+          _ => 'палітурка',
+        },
       );
+      additions.add(importedBook);
+      targets[importedBook.id] = importedBook;
+      if (rawPages == null || rawPages < 1) missingPages.add(importedBook.id);
+      importNotes(importedBook, r);
     }
     return CsvImportPreview(
       additions: additions,
       skipped: skipped,
       warnings: warnings,
+      targets: targets.values.toList(),
+      missingPages: missingPages,
+      entries: entries,
+      seriesHints: seriesHints,
     );
   }
 
-  Future<int> importCsv(String source) async {
+  Future<CsvImportPreview> importCsvReport(String source) async {
     final preview = previewCsv(source);
-    if (preview.additions.isEmpty) return 0;
+    var changed = preview.additions.isNotEmpty || preview.entries.isNotEmpty;
     data.books.addAll(preview.additions);
-    await save();
-    return preview.additions.length;
+    data.entries.addAll(preview.entries);
+    for (final book in preview.targets) {
+      final hint = preview.seriesHints[book.id];
+      if (hint != null && book.series.trim().isEmpty) {
+        book.series = hint.name;
+        book.number = hint.number;
+        repairSeriesTotal(book);
+        final total = hint.total;
+        if (book.seriesTotal == null &&
+            total != null &&
+            total >= book.number &&
+            total <= 100) {
+          book.seriesTotal = total;
+        }
+        changed = true;
+      }
+    }
+    if (changed) await save();
+    return preview;
   }
+
+  Future<int> importCsv(String source) async =>
+      (await importCsvReport(source)).additions.length;
 }
 
 // CSV підтримує лапки, коми й переноси рядків усередині клітинки.

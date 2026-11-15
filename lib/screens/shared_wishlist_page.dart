@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../data/wishlist_sharing.dart';
@@ -80,7 +82,20 @@ class _SharedWishlistPageState extends State<SharedWishlistPage> {
                         SizedBox(
                           width: 54,
                           height: 81,
-                          child: item.coverData == null
+                          child: item.coverPath != null
+                              ? FutureBuilder<Uint8List>(
+                                  future: widget.service.cover(item.coverPath!),
+                                  builder: (_, snapshot) => snapshot.hasData
+                                      ? Image.memory(
+                                          snapshot.data!,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => const Icon(
+                                            Icons.menu_book_outlined,
+                                          ),
+                                        )
+                                      : const Icon(Icons.menu_book_outlined),
+                                )
+                              : item.coverData == null
                               ? FittedBox(
                                   fit: BoxFit.cover,
                                   child: Cover(item.book),

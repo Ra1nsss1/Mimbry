@@ -8,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/isbn.dart';
 import 'book_genres.dart';
+import 'public_bookshop.dart';
+import 'knigoland_catalog.dart';
 import 'ukrainian_book_page.dart';
 
 class BookCatalog {
@@ -18,6 +20,55 @@ class BookCatalog {
   final http.Client _client;
   final String googleKey;
   Future<Map<String, dynamic>>? _bohdanIndex;
+  final _publicEditions = <String, Future<BookSuggestion?>>{};
+
+  Future<BookSuggestion?> lookupPublicEdition(String input) {
+    final isbn = canonicalIsbn(input);
+    return _publicEditions.putIfAbsent(isbn, () async {
+      final results = await Future.wait([
+        _publicLookup(() async {
+          final html = utf8.decode(
+            await _get(Uri.https('detmir.com.ua', '/search/', {'query': isbn})),
+          );
+          for (final link in publicBookshopLinks(html)) {
+            final book = parsePublicBookshop(
+              utf8.decode(await _get(link)),
+              isbn,
+            );
+            if (book != null) return book;
+          }
+          return null;
+        }),
+        _publicLookup(() async {
+          final html = utf8.decode(
+            await _get(Uri.https('knigoland.com.ua', '/search/', {'q': isbn})),
+          );
+          final books = await Future.wait([
+            for (final link in knigolandLinks(html))
+              _publicLookup(
+                () async => parseKnigoland(utf8.decode(await _get(link)), isbn),
+              ),
+          ]);
+          return books.whereType<BookSuggestion>().firstOrNull;
+        }),
+      ]);
+      BookSuggestion? merged;
+      for (final book in results.whereType<BookSuggestion>()) {
+        merged = merged == null ? book : merged.fillMissing(book);
+      }
+      return merged;
+    });
+  }
+
+  Future<BookSuggestion?> _publicLookup(
+    Future<BookSuggestion?> Function() lookup,
+  ) async {
+    try {
+      return await lookup().timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<BookSuggestion?> _findBohdan(String isbn) async {
     try {
@@ -176,8 +227,16 @@ class BookCatalog {
     if (cloud != null &&
         cloud.coverUrl != null &&
         cloud.pages != null &&
-        cloud.genre.isNotEmpty) {
+        cloud.genre.isNotEmpty &&
+        cloud.genre != 'Художня література') {
       return BookLookupResult([cloud]);
+    }
+    final publicEdition = await lookupPublicEdition(isbn);
+    if (publicEdition != null &&
+        publicEdition.coverUrl != null &&
+        publicEdition.genre.isNotEmpty &&
+        publicEdition.pages != null) {
+      return BookLookupResult([publicEdition]);
     }
     final bohdanLookup = _findBohdan(isbn);
     final notices = <String>[];
@@ -292,6 +351,11 @@ class BookCatalog {
           ? [cloud]
           : books.map((book) => cloud.fillMissing(book)).toList();
     }
+    if (publicEdition != null) {
+      books = books.isEmpty
+          ? [publicEdition]
+          : books.map((b) => publicEdition.fillMissing(b)).toList();
+    }
     return BookLookupResult(books, notices: notices);
   }
 
@@ -334,6 +398,13 @@ class BookCatalog {
       for (final uri in candidates) _tryCover(uri),
     ]);
     return results.whereType<Uint8List>().firstOrNull;
+  }
+
+  Future<Uint8List?> findMissingCover(BookSuggestion book) async {
+    final direct = await findCover(book);
+    if (direct != null || tryIsbn(book.isbn) == null) return direct;
+    final edition = await lookupPublicEdition(book.isbn);
+    return edition == null ? null : findCover(edition);
   }
 
   Future<Uint8List?> _tryCover(Uri uri) async {
@@ -652,12 +723,15 @@ class BookCatalog {
       uri.scheme == 'https' &&
       uri.userInfo.isEmpty &&
       (!uri.hasPort || uri.port == 443) &&
-      const [
-        'books.google.com',
-        'books.googleusercontent.com',
-        'covers.openlibrary.org',
-        'vivat.com.ua',
-      ].contains(uri.host);
+      (isKnigolandCover(uri) ||
+          (uri.host == 'detmir.com.ua' &&
+              uri.path.startsWith('/wa-data/public/shop/products/')) ||
+          const [
+            'books.google.com',
+            'books.googleusercontent.com',
+            'covers.openlibrary.org',
+            'vivat.com.ua',
+          ].contains(uri.host));
 }
 
 class _CatalogError implements Exception {

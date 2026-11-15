@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/library_store.dart';
 import 'account_service.dart';
@@ -59,10 +60,17 @@ class AccountController extends ChangeNotifier {
       _userId = id;
       switching = false;
       notifyListeners();
-    } catch (_) {
+    } catch (e) {
       if (_disposed || generation != _generation) return;
       switching = false;
-      failure = 'Не вдалося відкрити бібліотеку цього акаунта.';
+      final reason = e is FormatException
+          ? e.message
+          : e is PostgrestException
+          ? 'Код відповіді Supabase: ${e.code ?? 'невідомий'}'
+          : e is TimeoutException
+          ? 'Перевищено час очікування сервера.'
+          : 'Тип помилки: ${e.runtimeType}';
+      failure = 'Не вдалося відкрити бібліотеку цього акаунта.\n$reason';
       notifyListeners();
     }
   }

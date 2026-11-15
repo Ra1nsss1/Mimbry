@@ -58,10 +58,12 @@ class SharedWishlistBook {
         price: (json['price'] as num?)?.toDouble() ?? 0,
         currency: json['currency'] as String? ?? '€',
       ),
-      coverData = _decodeCover(json['cover_data']);
+      coverData = _decodeCover(json['cover_data']),
+      coverPath = json['cover_path'] as String?;
 
   final Book book;
   final Uint8List? coverData;
+  final String? coverPath;
 
   static Uint8List? _decodeCover(dynamic value) {
     if (value is! String || value.isEmpty) return null;
@@ -93,6 +95,9 @@ class SharedWishlist {
 class WishlistSharingService {
   const WishlistSharingService(this.client);
   final SupabaseClient client;
+
+  Future<Uint8List> cover(String path) =>
+      client.storage.from('mimbry-covers').download(path);
 
   Future<WishlistSharingState> state() async => WishlistSharingState.fromJson(
     Map<String, dynamic>.from(await client.rpc('get_wishlist_sharing') as Map),

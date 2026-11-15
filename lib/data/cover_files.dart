@@ -1,16 +1,19 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart';
+
+import 'cover_transport.dart';
 
 // Зображення лежать окремо від JSON бібліотеки у власній папці застосунку.
 // У Book.cover зберігається лише local:ім'я.png, а не тимчасовий шлях галереї.
 class CoverFiles {
   CoverFiles({Directory? directory}) : _givenDirectory = directory;
   final Directory? _givenDirectory;
+  Future<void> Function(String ref, File target)? fetchMissing;
+  final _fetching = <String, Future<void>>{};
   Future<Directory>? _root;
   Future<Directory> get directory => _root ??= _openDirectory();
   Future<Directory> _openDirectory() async {
@@ -22,13 +25,28 @@ class CoverFiles {
   }
 
   static bool isLocal(String value) => value.startsWith('local:');
-  Future<File> resolve(String value) async {
+  Future<File> resolve(String value, {bool fetch = true}) async {
     if (!isLocal(value)) throw const FormatException('Це не власна обкладинка');
     final name = value.substring(6);
     if (!RegExp(r'^[a-zA-Z0-9_-]+\.png$').hasMatch(name)) {
       throw const FormatException('Некоректне ім’я обкладинки');
     }
-    return File('${(await directory).path}/$name');
+    final file = File('${(await directory).path}/$name');
+    final download = fetchMissing;
+    final inProgress = _fetching[value];
+    if (fetch && inProgress != null) {
+      await inProgress;
+      return file;
+    }
+    if (fetch && download != null && !await file.exists()) {
+      final pending = _fetching.putIfAbsent(value, () => download(value, file));
+      try {
+        await pending;
+      } finally {
+        _fetching.remove(value);
+      }
+    }
+    return file;
   }
 
   Future<String> saveImage(Uint8List bytes) async {
@@ -71,36 +89,33 @@ class CoverFiles {
   }
 
   Future<Map<String, String>> backup(Iterable<String> values) async {
-    final images = <String, String>{};
+    final paths = <String, String>{};
     for (final value in values.where(isLocal).toSet()) {
-      final file = await resolve(value);
-      if (!await file.exists()) {
-        throw const FormatException(
-          'Власну обкладинку не знайдено. Обери її повторно перед резервним копіюванням.',
-        );
-      }
-      images[value] = base64Encode(await file.readAsBytes());
+      paths[value] = (await resolve(value)).path;
     }
-    return images;
+    if (paths.isEmpty) return {};
+    return compute(encodeCoverFiles, paths);
   }
 
   Future<Map<String, String>> restore(
     Iterable<String> values,
     dynamic encoded,
   ) async {
-    final result = <String, String>{};
     final images = encoded is Map ? encoded : <String, dynamic>{};
-    // Перевіряємо наявність усіх файлів до початку відновлення.
+    final selected = <String, String>{};
     for (final value in values.where(isLocal).toSet()) {
+      await resolve(value, fetch: false);
       if (images[value] is! String) {
         throw const FormatException(
           'У резервній копії відсутня власна обкладинка',
         );
       }
+      selected[value] = images[value] as String;
     }
-    for (final value in values.where(isLocal).toSet()) {
-      result[value] = await saveImage(base64Decode(images[value] as String));
-    }
-    return result;
+    if (selected.isEmpty) return {};
+    return compute(restoreCoverFiles, {
+      'directory': (await directory).path,
+      'images': selected,
+    });
   }
 }
