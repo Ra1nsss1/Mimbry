@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -33,14 +34,54 @@ class CloudCovers {
       ..addAll((oldKeys is List ? oldKeys : []).whereType<String>());
   }
 
+  final _waiting = <Completer<void>>[];
+  int _active = 0;
+
   Future<void> _download(String ref, File target) async {
+    if (_active >= 3) {
+      final ready = Completer<void>();
+      _waiting.add(ready);
+      await ready.future;
+    } else {
+      _active++;
+    }
+    try {
+      for (var attempt = 0; ; attempt++) {
+        try {
+          await _downloadOnce(ref, target);
+          return;
+        } catch (error) {
+          final permanent =
+              error is FormatException ||
+              (error is StorageException &&
+                  ['400', '401', '403', '404'].contains(error.statusCode));
+          if (permanent || attempt >= 2) rethrow;
+          await Future<void>.delayed(Duration(seconds: attempt + 1));
+        }
+      }
+    } finally {
+      if (_waiting.isNotEmpty) {
+        _waiting.removeAt(0).complete();
+      } else {
+        _active--;
+      }
+    }
+  }
+
+  Future<void> _downloadOnce(String ref, File target) async {
     final path = paths[ref];
     if (path != null) {
       final bytes = await client.storage
           .from(bucket)
           .download(path)
           .timeout(const Duration(seconds: 30));
-      await target.writeAsBytes(bytes, flush: true);
+      final temporary = File('${target.path}.download');
+      try {
+        await temporary.writeAsBytes(bytes, flush: true);
+        await temporary.rename(target.path);
+      } finally {
+        if (await temporary.exists()) await temporary.delete();
+      }
       return;
     }
     if (!legacy.contains(ref)) {
