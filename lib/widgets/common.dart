@@ -1,10 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../models/library.dart';
 import '../data/cover_files.dart';
-import 'library_scope.dart';
+import 'local_cover.dart';
 
 ColorScheme colors(BuildContext c) => Theme.of(c).colorScheme;
 Widget heading(BuildContext c, String text, {double size = 28}) => Text(
@@ -190,7 +188,7 @@ class Cover extends StatelessWidget {
                   ),
                 )
               : CoverFiles.isLocal(book.cover)
-              ? _LocalCover(book.cover, fallback: _fallback(color))
+              ? LocalCover(book.cover, fallback: _fallback(color))
               : book.cover.isNotEmpty
               ? Image.asset(
                   book.cover,
@@ -360,72 +358,3 @@ const monthNames = [
   'листопад',
   'грудень',
 ];
-
-class _LocalCover extends StatefulWidget {
-  const _LocalCover(this.reference, {required this.fallback});
-  final String reference;
-  final Widget fallback;
-  @override
-  State<_LocalCover> createState() => _LocalCoverState();
-}
-
-class _LocalCoverState extends State<_LocalCover> {
-  Future<File>? pending;
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    pending ??= LibraryScope.of(context).covers.resolve(widget.reference);
-  }
-
-  @override
-  void didUpdateWidget(_LocalCover oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.reference != widget.reference) {
-      pending = LibraryScope.of(context).covers.resolve(widget.reference);
-    }
-  }
-
-  Widget retry() => Tooltip(
-    message: 'Не вдалося завантажити обкладинку. Натисни, щоб повторити.',
-    child: InkWell(
-      onTap: () => setState(() {
-        pending = LibraryScope.of(context).covers.resolve(widget.reference);
-      }),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.fallback,
-          const Center(child: Icon(Icons.refresh, color: Colors.white)),
-        ],
-      ),
-    ),
-  );
-  @override
-  Widget build(BuildContext context) => FutureBuilder<File>(
-    future: pending,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) return retry();
-      if (!snapshot.hasData) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            widget.fallback,
-            const Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          ],
-        );
-      }
-      return Image.file(
-        snapshot.data!,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, error, stack) => retry(),
-      );
-    },
-  );
-}
