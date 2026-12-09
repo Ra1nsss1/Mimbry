@@ -15,7 +15,7 @@ import 'package:mimbry/widgets/library_scope.dart';
 class PageCatalog extends BookCatalog {
   PageCatalog(this.bytes);
   final Uint8List bytes;
-  int coverRequests = 0;
+  final coverRequests = <Uri>[];
   @override
   Future<BookSuggestion> importPage(String input, String link) async =>
       BookSuggestion(
@@ -30,7 +30,7 @@ class PageCatalog extends BookCatalog {
       );
   @override
   Future<Uint8List> downloadCover(Uri uri) async {
-    coverRequests++;
+    coverRequests.add(uri);
     return bytes;
   }
 }
@@ -111,7 +111,17 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.text('нова книга'), findsOneWidget);
-      expect(catalog.coverRequests, 1);
+      // Обкладинка картки та резервна обкладинка за ISBN пробуються
+      // паралельно, але кожна адреса завантажується лише один раз:
+      // збереження книги бере вже показане прев'ю.
+      expect(
+        catalog.coverRequests.where((u) => u.host == 'vivat.com.ua'),
+        hasLength(1),
+      );
+      expect(
+        catalog.coverRequests.toSet(),
+        hasLength(catalog.coverRequests.length),
+      );
       await tester.scrollUntilVisible(
         find.text('зберегти книгу'),
         250,

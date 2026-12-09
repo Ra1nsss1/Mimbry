@@ -36,6 +36,13 @@ void main() {
       final catalog = BookCatalog(
         googleKey: 'test-key',
         client: MockClient((r) async {
+          // Публічні книгарні, які перевіряються першими, книгу не знаходять.
+          if (const {
+            'detmir.com.ua',
+            'knigoland.com.ua',
+          }.contains(r.url.host)) {
+            return http.Response('', 404);
+          }
           requests.add(r.url.path);
           final Object data = r.url.path.endsWith('/GQUX0gEACAAJ')
               ? googleBook(pages: 364, complete: true)
@@ -186,7 +193,13 @@ void main() {
       alternativeCovers: [Uri.parse('https://vivat.com.ua/storage/test.png')],
     );
     expect(await catalog.findCover(book), Uint8List.fromList([1, 2, 3]));
-    expect(requests.length, 2);
+    // Усі варіанти обкладинки, разом із резервною за ISBN, пробуються
+    // паралельно, а результатом стає перша вдала картинка.
+    expect(requests.map((u) => u.host).toSet(), {
+      'books.google.com',
+      'vivat.com.ua',
+      'covers.openlibrary.org',
+    });
     requests.clear();
     expect(
       await catalog.findCover(
