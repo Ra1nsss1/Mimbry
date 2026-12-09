@@ -270,7 +270,8 @@ void main() {
       await controller.initialize();
       await tester.pumpWidget(AccountApp(account: controller));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Акаунт mimbry'));
+      await tester.ensureVisible(find.text('У мене вже є акаунт'));
+      await tester.tap(find.text('У мене вже є акаунт'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Забув пароль'));
       await tester.pumpAndSettle();
@@ -316,21 +317,25 @@ void main() {
     },
   );
 
-  testWidgets('Guest mode still works without backend configuration', (
-    tester,
-  ) async {
-    final guest = LibraryStore();
-    await guest.load();
-    final controller = AccountController(guest: guest);
-    await controller.initialize();
-    await tester.pumpWidget(AccountApp(account: controller));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Акаунт mimbry'));
-    await tester.pumpAndSettle();
-    expect(find.text('Акаунти ще не підключені'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    controller.dispose();
-  });
+  // Гостьового режиму більше немає: без налаштованого Supabase застосунок
+  // показує вхід і пояснює, що акаунти ще не підключені.
+  testWidgets(
+    'Without backend configuration sign-in explains accounts are off',
+    (tester) async {
+      final guest = LibraryStore();
+      await guest.load();
+      final controller = AccountController(guest: guest);
+      await controller.initialize();
+      await tester.pumpWidget(AccountApp(account: controller));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('У мене вже є акаунт'));
+      await tester.tap(find.text('У мене вже є акаунт'));
+      await tester.pumpAndSettle();
+      expect(find.text('Акаунти ще не підключені'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+  );
 
   testWidgets(
     'Account forms fit narrow phones and registration can scroll above the keyboard',
