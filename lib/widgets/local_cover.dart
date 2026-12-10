@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'library_scope.dart';
@@ -13,18 +14,26 @@ class LocalCover extends StatefulWidget {
 }
 
 class LocalCoverState extends State<LocalCover> {
-  Future<File>? pending;
+  // На телефоні це файл на диску, у браузері — байти з хмари.
+  Future<Object>? pending;
+  Future<Object> load() {
+    final covers = LibraryScope.of(context).covers;
+    return kIsWeb
+        ? covers.bytes(widget.reference)
+        : covers.resolve(widget.reference);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    pending ??= LibraryScope.of(context).covers.resolve(widget.reference);
+    pending ??= load();
   }
 
   @override
   void didUpdateWidget(LocalCover oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.reference != widget.reference) {
-      pending = LibraryScope.of(context).covers.resolve(widget.reference);
+      pending = load();
     }
   }
 
@@ -32,7 +41,7 @@ class LocalCoverState extends State<LocalCover> {
     message: 'Не вдалося завантажити обкладинку. Натисни, щоб повторити.',
     child: InkWell(
       onTap: () => setState(() {
-        pending = LibraryScope.of(context).covers.resolve(widget.reference);
+        pending = load();
       }),
       child: Stack(
         fit: StackFit.expand,
@@ -44,7 +53,7 @@ class LocalCoverState extends State<LocalCover> {
     ),
   );
   @override
-  Widget build(BuildContext context) => FutureBuilder<File>(
+  Widget build(BuildContext context) => FutureBuilder<Object>(
     future: pending,
     builder: (context, snapshot) {
       if (snapshot.hasError) return retry();
@@ -63,12 +72,20 @@ class LocalCoverState extends State<LocalCover> {
           ],
         );
       }
-      return Image.file(
-        snapshot.data!,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, error, stack) => retry(),
-      );
+      final data = snapshot.data!;
+      return data is Uint8List
+          ? Image.memory(
+              data,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, error, stack) => retry(),
+            )
+          : Image.file(
+              data as File,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, error, stack) => retry(),
+            );
     },
   );
 }

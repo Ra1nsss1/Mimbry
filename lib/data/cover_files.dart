@@ -13,6 +13,12 @@ class CoverFiles {
   CoverFiles({Directory? directory}) : _givenDirectory = directory;
   final Directory? _givenDirectory;
   Future<void> Function(String ref, File target)? fetchMissing;
+
+  /// У браузері немає файлової системи, тому там обкладинку не зберігаємо
+  /// на диск, а одразу завантажуємо з хмари й тримаємо в пам'яті.
+  Future<Uint8List> Function(String ref)? fetchBytes;
+  final _memory = <String, Future<Uint8List>>{};
+  static const _memoryLimit = 200;
   final _fetching = <String, Future<void>>{};
   Future<Directory>? _root;
   Future<Directory> get directory => _root ??= _openDirectory();
@@ -47,6 +53,24 @@ class CoverFiles {
       }
     }
     return file;
+  }
+
+  Future<Uint8List> bytes(String value) async {
+    if (!isLocal(value)) throw const FormatException('Це не власна обкладинка');
+    final download = fetchBytes;
+    if (download == null) {
+      throw const FormatException('Обкладинка доступна лише після входу');
+    }
+    if (!_memory.containsKey(value) && _memory.length >= _memoryLimit) {
+      _memory.remove(_memory.keys.first);
+    }
+    try {
+      return await _memory.putIfAbsent(value, () => download(value));
+    } catch (_) {
+      // Невдалу спробу не запам'ятовуємо, щоб кнопка «повторити» працювала.
+      _memory.remove(value);
+      rethrow;
+    }
   }
 
   Future<String> saveImage(Uint8List bytes) async {
