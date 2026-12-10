@@ -124,13 +124,13 @@ class CloudCovers {
 
   Future<void> upload(String ref, {bool migrate = false}) async {
     if (paths.containsKey(ref) || (!migrate && legacy.contains(ref))) return;
-    final file = await files.resolve(ref);
+    final bytes = await files.readForUpload(ref);
     final path = '$owner/${ref.substring(6)}';
     await client.storage
         .from(bucket)
         .uploadBinary(
           path,
-          await file.readAsBytes(),
+          bytes,
           fileOptions: const FileOptions(
             contentType: 'image/png',
             upsert: true,
@@ -139,6 +139,7 @@ class CloudCovers {
         .timeout(const Duration(seconds: 30));
     // Only publish a path after the upload is acknowledged.
     paths[ref] = path;
+    files.uploaded(ref);
   }
 
   Map<String, String> manifest(Set<String> refs) => {
