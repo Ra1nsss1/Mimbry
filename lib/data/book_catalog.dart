@@ -719,11 +719,26 @@ class BookCatalog {
     return _allowedCover(secure) ? secure : null;
   }
 
+  /// Обкладинка з публічного сховища каталогу mimbry (бакет catalog-covers)
+  /// у тому самому Supabase-проєкті, до якого підключено застосунок.
+  static bool isCatalogCover(
+    Uri uri, {
+    String supabaseUrl = const String.fromEnvironment('SUPABASE_URL'),
+  }) {
+    final project = Uri.tryParse(supabaseUrl);
+    return project != null &&
+        project.host.isNotEmpty &&
+        uri.host == project.host &&
+        uri.pathSegments.length == 6 &&
+        uri.path.startsWith('/storage/v1/object/public/catalog-covers/');
+  }
+
   static bool _allowedCover(Uri uri) =>
       uri.scheme == 'https' &&
       uri.userInfo.isEmpty &&
       (!uri.hasPort || uri.port == 443) &&
-      (isKnigolandCover(uri) ||
+      (isCatalogCover(uri) ||
+          isKnigolandCover(uri) ||
           (uri.host == 'detmir.com.ua' &&
               uri.path.startsWith('/wa-data/public/shop/products/')) ||
           const [
