@@ -7,6 +7,12 @@ import 'package:http/testing.dart';
 import 'package:mimbry/data/book_catalog.dart';
 import 'package:mimbry/models/isbn.dart';
 
+// Пошук за ISBN спершу перевіряє публічні книгарні. У цих тестах вони
+// «нічого не знаходять», щоб перевіряти саме Google Books і Open Library.
+const bookshopHosts = {'detmir.com.ua', 'knigoland.com.ua'};
+http.Response? bookshopMiss(http.BaseRequest request) =>
+    bookshopHosts.contains(request.url.host) ? http.Response('', 404) : null;
+
 Map<String, dynamic> volume({
   String isbn = '9786171514133',
   String language = 'uk',
@@ -95,6 +101,7 @@ void main() {
     final catalog = BookCatalog(
       googleKey: 'private-test-key',
       client: MockClient((request) async {
+        if (bookshopMiss(request) case final miss?) return miss;
         requests.add(request.url);
         return http.Response(
           jsonEncode({
@@ -112,18 +119,21 @@ void main() {
     catalog.close();
   });
 
+  // Для 9786171514133 у каталозі є вшитий перевірений запис Vivat, тому
+  // резервні сценарії перевіряються на іншому коректному ISBN.
   test('Google quota failure falls back to Open Library and never forwards its API key', () async {
     final requests = <Uri>[];
     final catalog = BookCatalog(
       googleKey: 'private-test-key',
       client: MockClient((request) async {
+        if (bookshopMiss(request) case final miss?) return miss;
         requests.add(request.url);
         if (request.url.host == 'www.googleapis.com') {
           return http.Response('{}', 429);
         }
         return http.Response(
           jsonEncode({
-            'ISBN:9786171514133': {
+            'ISBN:9786176798323': {
               'title': 'Гості на літо',
               'authors': [
                 {'name': 'Тесс Ґеррітсен'},
@@ -136,10 +146,14 @@ void main() {
         );
       }),
     );
-    final result = await catalog.lookup('9786171514133');
-    expect(requests.length, 2);
-    expect(requests.last.host, 'openlibrary.org');
-    expect(requests.last.queryParameters.containsKey('key'), isFalse);
+    final result = await catalog.lookup('9786176798323');
+    // Після відмови Google дані беруться з Open Library: спершу з картки
+    // ISBN, потім із пошуку, бо жанру й обкладинки ще бракує.
+    expect(requests.first.host, 'www.googleapis.com');
+    final fallbacks = requests.skip(1).toList();
+    expect(fallbacks.map((u) => u.path), ['/api/books', '/search.json']);
+    expect(fallbacks.every((u) => u.host == 'openlibrary.org'), isTrue);
+    expect(fallbacks.any((u) => u.queryParameters.containsKey('key')), isFalse);
     expect(result.books.single.source, 'Open Library');
     expect(result.notices.join(), contains('обмежив'));
     expect(result.notices.join(), isNot(contains('private-test-key')));
@@ -152,12 +166,13 @@ void main() {
       final requests = <Uri>[];
       final withoutKey = BookCatalog(
         client: MockClient((request) async {
+          if (bookshopMiss(request) case final miss?) return miss;
           requests.add(request.url);
           return http.Response('{}', 200);
         }),
       );
-      final empty = await withoutKey.lookup('9786171514133');
-      expect(requests.single.host, 'openlibrary.org');
+      final empty = await withoutKey.lookup('9786176798323');
+      expect(requests.map((u) => u.host).toSet(), {'openlibrary.org'});
       expect(empty.books, isEmpty);
       expect(empty.notices.single, contains('не підключений'));
       withoutKey.close();
@@ -167,7 +182,7 @@ void main() {
           (_) async => throw TimeoutException('secret URL must not be exposed'),
         ),
       );
-      final failed = await offline.lookup('9786171514133');
+      final failed = await offline.lookup('9786176798323');
       expect(failed.books, isEmpty);
       expect(failed.notices.length, 2);
       expect(failed.notices.join(), isNot(contains('secret URL')));

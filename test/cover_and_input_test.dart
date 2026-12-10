@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -132,7 +133,9 @@ void main() {
       final rect = tester.getRect(
         find.byKey(const ValueKey('home-notifications')),
       );
-      expect(rect.right, closeTo(width - 20, 0.1));
+      // Відступи головного екрана масштабуються від макета шириною 390.
+      final scale = (width / 390).clamp(.75, 1.15);
+      expect(rect.right, closeTo(width - 20 * scale, 0.1));
       expect(tester.takeException(), isNull);
     }
     tester.view.resetPhysicalSize();
@@ -240,14 +243,26 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const ValueKey('pick-own-cover')));
-      // Wait for the actual file operation, rather than the test's fake clock.
-      for (var i = 0; i < 100; i++) {
-        if ((await temp.list().toList()).isNotEmpty) break;
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    });
+    await tester.runAsync(
+      () async => tester.tap(find.byKey(const ValueKey('pick-own-cover'))),
+    );
+    // Збереження обкладинки — справжня робота з файлом і декодування
+    // зображення, тож тестовий годинник її не просуває. Даємо реальний час,
+    // доки редактор не застосує обкладинку і прев'ю не знайде файл.
+    for (
+      var i = 0;
+      i < 250 &&
+          (find.text('прибрати обкладинку').evaluate().isEmpty ||
+              find.byType(CircularProgressIndicator).evaluate().isNotEmpty);
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(find.text('прибрати обкладинку'), findsOneWidget);
+    expect((await tester.runAsync(() => temp.list().toList()))!, isNotEmpty);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('зберегти книгу'),
@@ -259,7 +274,16 @@ void main() {
     expect(store.data.books.single.cover, startsWith('local:'));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(() => temp.delete(recursive: true));
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+    await tester.runAsync(() async {
+      try {
+        await temp.delete(recursive: true);
+      } on FileSystemException catch (error) {
+        // Windows може тримати показане зображення відкритим до завершення
+        // flutter_tester. Це лише тимчасова папка тесту.
+        if (!Platform.isWindows || error.osError?.errorCode != 32) rethrow;
+      }
+    });
   });
 }
-
