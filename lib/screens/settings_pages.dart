@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../auth/account_controller.dart';
+import '../data/friends.dart';
 import '../data/transfer.dart';
 import '../data/profile_avatar.dart';
 import '../widgets/common.dart';
@@ -13,6 +14,7 @@ import '../theme/app_theme.dart';
 import 'library_pages.dart';
 import 'reading_pages.dart';
 import 'account_page.dart';
+import 'friends_page.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({
@@ -879,6 +881,17 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           item(Icons.language, 'Мова', value: 'Українська'),
         ]),
+        if (s.cloud != null) ...[
+          const SizedBox(height: 22),
+          group('СПІЛЬНОТА', [
+            item(
+              Icons.people_outline,
+              'Друзі',
+              onTap: () =>
+                  openPage(c, FriendsPage(service: FriendsService(s.cloud!))),
+            ),
+          ]),
+        ],
         const SizedBox(height: 22),
         group('ЧИТАННЯ', [
           item(

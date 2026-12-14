@@ -1,0 +1,164 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mimbry/data/friends.dart';
+import 'package:mimbry/screens/friends_page.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+SupabaseClient testClient(MockClientHandler handler) => SupabaseClient(
+  'https://example.supabase.co',
+  'public-key',
+  httpClient: MockClient(handler),
+  authOptions: const AuthClientOptions(autoRefreshToken: false),
+);
+
+// Сервіс у пам'яті замість Supabase: екран працює з ним так само.
+class FakeFriends extends FriendsService {
+  FakeFriends([List<Map<String, dynamic>>? people])
+    : people = people ?? [],
+      super(testClient((_) async => http.Response('', 500)));
+
+  final List<Map<String, dynamic>> people;
+  final calls = <String>[];
+  String? failWith;
+
+  @override
+  Future<String> myCode() async => '1A2B3C4D';
+
+  @override
+  Future<List<Friend>> list() async {
+    if (failWith != null) {
+      throw PostgrestException(message: 'error', code: failWith);
+    }
+    return people.map(Friend.fromJson).toList();
+  }
+
+  @override
+  Future<FriendState> request(String code) async {
+    calls.add('request ${parseFriendCode(code)}');
+    people.add({'id': 'new', 'name': 'Марко', 'state': 'outgoing'});
+    return FriendState.outgoing;
+  }
+
+  @override
+  Future<void> accept(String id) async {
+    calls.add('accept $id');
+    people.firstWhere((p) => p['id'] == id)['state'] = 'friend';
+  }
+
+  @override
+  Future<void> remove(String id) async {
+    calls.add('remove $id');
+    people.removeWhere((p) => p['id'] == id);
+  }
+}
+
+Future<void> openFriends(WidgetTester tester, FakeFriends service) async {
+  tester.view.physicalSize = const Size(400, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(home: FriendsPage(service: service)));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('friend codes tolerate dashes, spaces and lower case', () {
+    expect(parseFriendCode(' 1a2b-3c4d '), '1A2B3C4D');
+    expect(formatFriendCode('1A2B3C4D'), '1A2B-3C4D');
+    for (final invalid in ['', '1A2B3C4', '1A2B3C4D5', 'GGGGGGGG']) {
+      expect(() => parseFriendCode(invalid), throwsFormatException);
+    }
+  });
+
+  test('service calls the protected RPCs', () async {
+    final sent = <String, dynamic>{};
+    final client = testClient((request) async {
+      final name = request.url.pathSegments.last;
+      sent[name] = jsonDecode(request.body.isEmpty ? '{}' : request.body);
+      final result = switch (name) {
+        'get_friend_code' => '1A2B3C4D',
+        'send_friend_request' => 'friend',
+        'list_friends' => [
+          {'id': 'olya', 'name': 'Olya', 'state': 'incoming', 'avatar': ''},
+        ],
+        _ => null,
+      };
+      return http.Response(
+        jsonEncode(result),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request,
+      );
+    });
+    final service = FriendsService(client);
+    expect(await service.myCode(), '1A2B3C4D');
+    expect((await service.list()).single.state, FriendState.incoming);
+    expect(await service.request('aaaa-bbbb'), FriendState.friend);
+    await service.accept('olya');
+    await service.remove('olya');
+    expect(sent['send_friend_request'], {'p_code': 'AAAABBBB'});
+    expect(sent['accept_friend_request'], {'p_user': 'olya'});
+    expect(sent['remove_friend'], {'p_user': 'olya'});
+    await client.dispose();
+  });
+
+  testWidgets('shows my code and sends a request by code', (tester) async {
+    final server = FakeFriends();
+    await openFriends(tester, server);
+    expect(find.text('1A2B-3C4D'), findsOneWidget);
+    expect(find.textContaining('поки нікого'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'коротко');
+    await tester.tap(find.text('надіслати заявку'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Код має 8 символів'), findsOneWidget);
+    expect(server.calls.any((c) => c.startsWith('request')), isFalse);
+
+    await tester.enterText(find.byType(TextField), 'aaaa-bbbb');
+    await tester.tap(find.text('надіслати заявку'));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('request AAAABBBB'));
+    expect(find.text('Чекають на відповідь'), findsOneWidget);
+    expect(find.text('Марко'), findsOneWidget);
+  });
+
+  testWidgets('accepts a request and removes a friend after confirmation', (
+    tester,
+  ) async {
+    final server = FakeFriends([
+      {'id': 'olya', 'name': 'Оля', 'state': 'incoming', 'avatar': ''},
+    ]);
+    await openFriends(tester, server);
+    expect(find.text('Хочуть дружити'), findsOneWidget);
+    await tester.tap(find.byTooltip('Прийняти'));
+    await tester.pumpAndSettle();
+    expect(find.text('Мої друзі'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Видалити з друзів'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Скасувати'));
+    await tester.pumpAndSettle();
+    expect(find.text('Оля'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Видалити з друзів'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Підтвердити'));
+    await tester.pumpAndSettle();
+    expect(find.text('Оля'), findsNothing);
+    expect(server.calls, contains('remove olya'));
+  });
+
+  testWidgets('loading error can be retried', (tester) async {
+    final server = FakeFriends()..failWith = 'PGRST202';
+    await openFriends(tester, server);
+    expect(find.textContaining('ще не налаштовані'), findsOneWidget);
+    server.failWith = null;
+    await tester.tap(find.text('спробувати ще раз'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ще не налаштовані'), findsNothing);
+    expect(find.text('1A2B-3C4D'), findsOneWidget);
+  });
+}
