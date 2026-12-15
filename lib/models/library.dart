@@ -33,10 +33,12 @@ class Book {
     this.purchased,
     this.finished,
     this.priority = 1,
+    this.review = '',
     List<String>? editions,
   }) : editions = editions ?? [];
   final String id;
-  String title, author, genre, isbn, cover, series, format, currency;
+  // Відгук бачать друзі, на відміну від приватних нотаток.
+  String title, author, genre, isbn, cover, series, format, currency, review;
   int pages, page, rating, number, priority;
   int? seriesTotal;
   double price;
@@ -66,6 +68,7 @@ class Book {
     'purchased': purchased?.toIso8601String(),
     'finished': finished?.toIso8601String(),
     'priority': priority,
+    'review': review,
     'editions': editions,
   };
   factory Book.fromJson(Map<String, dynamic> j) => Book(
@@ -93,6 +96,7 @@ class Book {
     purchased: DateTime.tryParse(j['purchased'] as String? ?? ''),
     finished: DateTime.tryParse(j['finished'] as String? ?? ''),
     priority: (j['priority'] as num?)?.toInt() ?? 1,
+    review: j['review'] as String? ?? '',
     editions: (j['editions'] as List?)?.cast<String>(),
   );
 }
