@@ -222,6 +222,7 @@ class LibraryData {
     this.goalYear = 0,
     this.reminder = '20:30',
     this.reminderEnabled = false,
+    this.shareBooks = true,
     List<Book>? books,
     List<ReadingSession>? sessions,
     List<BookEntry>? entries,
@@ -236,7 +237,8 @@ class LibraryData {
        freezes = freezes ?? [],
        challenges = challenges ?? [],
        readNotifications = readNotifications ?? [];
-  bool onboarded, reminderEnabled;
+  // Чи бачать друзі мої прочитані книги, оцінки й відгуки.
+  bool onboarded, reminderEnabled, shareBooks;
   String name, theme, reminder, avatar;
   int goal, goalYear;
   List<Book> books;
@@ -255,6 +257,7 @@ class LibraryData {
     'goalYear': goalYear,
     'reminder': reminder,
     'reminderEnabled': reminderEnabled,
+    'shareBooks': shareBooks,
     'books': books.map((b) => b.toJson()).toList(),
     'sessions': sessions.map((s) => s.toJson()).toList(),
     'entries': entries.map((e) => e.toJson()).toList(),
@@ -277,6 +280,7 @@ class LibraryData {
       goalYear: (j['goalYear'] as num?)?.toInt() ?? DateTime.now().year,
       reminder: j['reminder'] as String? ?? '20:30',
       reminderEnabled: j['reminderEnabled'] == true,
+      shareBooks: j['shareBooks'] != false,
       books: (j['books'] as List).map((v) => Book.fromJson(m(v))).toList(),
       sessions: (j['sessions'] as List? ?? [])
           .map((v) => ReadingSession.fromJson(m(v)))

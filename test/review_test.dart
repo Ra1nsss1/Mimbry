@@ -19,6 +19,15 @@ void main() {
     expect(Book.fromJson({'id': '2', 'title': 'Стара'}).review, '');
   });
 
+  test('books are shown to friends unless switched off', () {
+    final data = LibraryData();
+    expect(data.shareBooks, isTrue);
+    data.shareBooks = false;
+    expect(LibraryData.fromJson(data.toJson()).shareBooks, isFalse);
+    final old = data.toJson()..remove('shareBooks');
+    expect(LibraryData.fromJson(old).shareBooks, isTrue);
+  });
+
   test(
     'Goodreads review keeps line breaks and never replaces my own',
     () async {

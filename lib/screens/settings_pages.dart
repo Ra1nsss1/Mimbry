@@ -890,6 +890,25 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: () =>
                   openPage(c, FriendsPage(service: FriendsService(s.cloud!))),
             ),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 13),
+              visualDensity: VisualDensity.compact,
+              secondary: Icon(
+                Icons.visibility_outlined,
+                color: p.primary,
+                size: 20,
+              ),
+              title: const Text(
+                'Показувати друзям мої книги',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+              ),
+              subtitle: const Text('Прочитане, оцінки й відгуки'),
+              value: s.data.shareBooks,
+              onChanged: (value) {
+                setState(() => s.data.shareBooks = value);
+                s.save();
+              },
+            ),
           ]),
         ],
         const SizedBox(height: 22),
