@@ -21,7 +21,13 @@ class SharedWishlistPage extends StatefulWidget {
 class _SharedWishlistPageState extends State<SharedWishlistPage> {
   late Future<SharedWishlist> result = widget.service.read(widget.link);
 
-  void reload() => setState(() => result = widget.service.read(widget.link));
+  // Кожна обкладинка вантажиться один раз, а не при кожному прокручуванні.
+  final covers = <String, Future<Uint8List>>{};
+
+  void reload() => setState(() {
+    covers.clear();
+    result = widget.service.read(widget.link);
+  });
 
   @override
   Widget build(BuildContext c) => Scaffold(
@@ -84,7 +90,10 @@ class _SharedWishlistPageState extends State<SharedWishlistPage> {
                           height: 81,
                           child: item.coverPath != null
                               ? FutureBuilder<Uint8List>(
-                                  future: widget.service.cover(item.coverPath!),
+                                  future: covers.putIfAbsent(
+                                    item.coverPath!,
+                                    () => widget.service.cover(item.coverPath!),
+                                  ),
                                   builder: (_, snapshot) => snapshot.hasData
                                       ? Image.memory(
                                           snapshot.data!,
