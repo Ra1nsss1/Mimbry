@@ -11,6 +11,7 @@ import '../models/library.dart';
 import '../models/isbn.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
+import '../widgets/review_panel.dart';
 import 'reading_pages.dart';
 import 'isbn_lookup_page.dart';
 
@@ -1762,6 +1763,10 @@ class _BookPageState extends State<BookPage> {
                     icon: const Icon(Icons.menu_book),
                     label: const Text('записати читання'),
                   ),
+                if (b.status == ReadingStatus.finished ||
+                    b.status == ReadingStatus.abandoned ||
+                    b.review.trim().isNotEmpty)
+                  ReviewPanel(b),
                 Panel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

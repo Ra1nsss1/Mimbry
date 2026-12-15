@@ -414,6 +414,7 @@ class LibraryStore extends ChangeNotifier {
         'Series Number',
         'Series Total',
         'Genre',
+        'My Review',
       ],
       for (final b in data.books)
         [
@@ -433,6 +434,7 @@ class LibraryStore extends ChangeNotifier {
           b.number,
           b.seriesTotal,
           b.genre,
+          b.review,
         ],
     ];
     return '\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}';
@@ -469,22 +471,23 @@ class LibraryStore extends ChangeNotifier {
     final entryKeys = data.entries
         .map((e) => '${e.bookId}|${e.kind}|${e.text}')
         .toSet();
+    final reviews = <String, String>{};
     void importNotes(Book book, List<String> row) {
-      for (final name in ['my review', 'private notes']) {
-        final value = field(row, name);
-        if (value.isEmpty) continue;
-        final text =
-            '${name == 'my review' ? 'Відгук Goodreads' : 'Приватна нотатка Goodreads'}\n$value';
-        if (entryKeys.add('${book.id}|нотатки|$text')) {
-          entries.add(
-            BookEntry(
-              id: '${newId()}-csv-${entries.length}',
-              bookId: book.id,
-              kind: 'нотатки',
-              text: text,
-            ),
-          );
-        }
+      final review = goodreadsText(field(row, 'my review'));
+      if (review.isNotEmpty && book.review.trim().isEmpty) {
+        reviews[book.id] = review;
+      }
+      final notes = field(row, 'private notes');
+      final text = 'Приватна нотатка Goodreads\n$notes';
+      if (notes.isNotEmpty && entryKeys.add('${book.id}|нотатки|$text')) {
+        entries.add(
+          BookEntry(
+            id: '${newId()}-csv-${entries.length}',
+            bookId: book.id,
+            kind: 'нотатки',
+            text: text,
+          ),
+        );
       }
     }
 
@@ -614,6 +617,7 @@ class LibraryStore extends ChangeNotifier {
       missingPages: missingPages,
       entries: entries,
       seriesHints: seriesHints,
+      reviews: reviews,
     );
   }
 
@@ -623,6 +627,11 @@ class LibraryStore extends ChangeNotifier {
     data.books.addAll(preview.additions);
     data.entries.addAll(preview.entries);
     for (final book in preview.targets) {
+      final review = preview.reviews[book.id];
+      if (review != null && book.review.trim().isEmpty) {
+        book.review = review;
+        changed = true;
+      }
       final hint = preview.seriesHints[book.id];
       if (hint != null && book.series.trim().isEmpty) {
         book.series = hint.name;
@@ -645,6 +654,17 @@ class LibraryStore extends ChangeNotifier {
   Future<int> importCsv(String source) async =>
       (await importCsvReport(source)).additions.length;
 }
+
+/// Goodreads зберігає відгуки з HTML-переносами: <br/> стає новим рядком.
+String goodreadsText(String value) => value
+    .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+    .replaceAll(RegExp(r'<[^>]+>'), '')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&')
+    .trim();
 
 // CSV підтримує лапки, коми й переноси рядків усередині клітинки.
 List<List<String>> parseCsv(String source) {

@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/library.dart';
+import 'cover_cache.dart';
 import 'profile_avatar.dart';
 
 final _friendCode = RegExp(r'^[0-9A-F]{8}$');
@@ -33,6 +35,51 @@ class Friend {
   final FriendState state;
 }
 
+class FriendBook {
+  FriendBook.fromJson(Map<String, dynamic> json)
+    : book = Book(
+        id: json['id'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        author: json['author'] as String? ?? '',
+        status: json['status'] == 'reading'
+            ? ReadingStatus.reading
+            : ReadingStatus.finished,
+        page: (json['page'] as num?)?.toInt() ?? 0,
+        pages: (json['pages'] as num?)?.toInt() ?? 0,
+        rating: ((json['rating'] as num?)?.toInt() ?? 0).clamp(0, 5),
+        review: json['review'] as String? ?? '',
+        finished: DateTime.tryParse(json['finished'] as String? ?? ''),
+        cover: json['cover'] as String? ?? '',
+      ),
+      coverPath = json['cover_path'] as String?;
+
+  final Book book;
+
+  /// Шлях до обкладинки в приватному сховищі, якщо вона там є.
+  final String? coverPath;
+}
+
+class FriendProfile {
+  FriendProfile.fromJson(Map<String, dynamic> json)
+    : name = json['name'] as String? ?? 'читач',
+      avatar = decodeProfileAvatar(json['avatar'] as String? ?? ''),
+      hidden = json['hidden'] == true,
+      books = [
+        for (final item in json['books'] as List? ?? [])
+          FriendBook.fromJson(Map<String, dynamic>.from(item as Map)),
+      ];
+
+  final String name;
+  final Uint8List? avatar;
+  final bool hidden;
+  final List<FriendBook> books;
+
+  List<FriendBook> get reading =>
+      books.where((b) => b.book.status == ReadingStatus.reading).toList();
+  List<FriendBook> get finished =>
+      books.where((b) => b.book.status == ReadingStatus.finished).toList();
+}
+
 class FriendsService {
   const FriendsService(this.client);
   final SupabaseClient client;
@@ -56,6 +103,17 @@ class FriendsService {
   Future<void> accept(String id) =>
       client.rpc('accept_friend_request', params: {'p_user': id});
 
+  Future<FriendProfile> profile(String id) async => FriendProfile.fromJson(
+    Map<String, dynamic>.from(
+      await client.rpc('get_friend_profile', params: {'p_user': id}) as Map,
+    ),
+  );
+
+  Future<Uint8List> cover(String path) => CoverCache.shared.get(
+    path,
+    () => client.storage.from('mimbry-covers').download(path),
+  );
+
   /// Відхиляє заявку, скасовує свою або видаляє з друзів.
   Future<void> remove(String id) =>
       client.rpc('remove_friend', params: {'p_user': id});
@@ -66,7 +124,7 @@ String friendsError(Object error) {
   if (error is PostgrestException) {
     switch (error.code) {
       case 'P0002':
-        return 'Не знайдено. Перевір код або онови список.';
+        return 'Не знайдено. Перевір код або онови список друзів.';
       case '22023':
         return 'Це твій власний код.';
       case '54000':

@@ -63,11 +63,13 @@ void main() {
     expect(preview.additions.single.seriesTotal, isNull);
     expect(preview.additions.single.format, 'ebook');
     await store.importCsv(source);
-    expect(store.data.entries.length, 2);
+    // Відгук іде в окреме поле, у нотатки лише приватна нотатка.
+    expect(store.data.books.single.review, 'Відгук');
+    expect(store.data.entries.single.text, contains('Секрет'));
     final repeat = await store.importCsvReport(source);
     expect(repeat.additions, isEmpty);
     expect(repeat.targets.length, 1);
-    expect(store.data.entries.length, 2);
+    expect(store.data.entries.length, 1);
   });
 
   test(

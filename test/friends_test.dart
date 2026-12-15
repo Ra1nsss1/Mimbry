@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mimbry/data/friends.dart';
+import 'package:mimbry/models/library.dart';
+import 'package:mimbry/screens/friend_profile_page.dart';
 import 'package:mimbry/screens/friends_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -34,6 +37,43 @@ class FakeFriends extends FriendsService {
       throw PostgrestException(message: 'error', code: failWith);
     }
     return people.map(Friend.fromJson).toList();
+  }
+
+  Map<String, dynamic> profileJson = {
+    'name': 'Оля',
+    'hidden': false,
+    'books': [
+      {
+        'id': '1',
+        'title': 'Прочитана',
+        'status': 'finished',
+        'rating': 4,
+        'review': 'Дуже раджу',
+        'finished': '2026-12-01T00:00:00.000',
+      },
+      {
+        'id': '2',
+        'title': 'Поточна',
+        'status': 'reading',
+        'page': 50,
+        'pages': 200,
+      },
+    ],
+  };
+
+  @override
+  Future<FriendProfile> profile(String id) async {
+    calls.add('profile $id');
+    return FriendProfile.fromJson(profileJson);
+  }
+
+  @override
+  Future<Uint8List> cover(String path) async {
+    calls.add('cover $path');
+    // Справжня картинка 1×1, щоб Image.memory її розібрав.
+    return base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    );
   }
 
   @override
@@ -160,5 +200,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('ще не налаштовані'), findsNothing);
     expect(find.text('1A2B-3C4D'), findsOneWidget);
+  });
+
+  test('friend profile keeps only safe fields and splits the shelves', () {
+    final profile = FriendProfile.fromJson({
+      'name': 'Оля',
+      'books': [
+        {'id': '1', 'title': 'А', 'status': 'finished', 'rating': 9},
+        {'id': '2', 'title': 'Б', 'status': 'reading'},
+      ],
+    });
+    expect(profile.hidden, isFalse);
+    expect(profile.finished.single.book.rating, 5);
+    expect(profile.reading.single.book.status, ReadingStatus.reading);
+    expect(FriendProfile.fromJson({'hidden': true}).books, isEmpty);
+  });
+
+  testWidgets('tapping a friend opens their books and reviews', (tester) async {
+    final server = FakeFriends([
+      {'id': 'olya', 'name': 'Оля', 'state': 'friend', 'avatar': ''},
+    ]);
+    await openFriends(tester, server);
+    await tester.tap(find.text('Оля'));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('profile olya'));
+    expect(find.text('Читає зараз'), findsOneWidget);
+    expect(find.text('сторінка 50 з 200'), findsOneWidget);
+    expect(
+      find.text('Прочитана'),
+      findsWidgets,
+    ); // назва ще й на заглушці обкладинки
+    expect(find.text('Дуже раджу'), findsOneWidget);
+    expect(find.text('прочитано книг: 1'), findsOneWidget);
+  });
+
+  testWidgets('hidden profile shows only the name', (tester) async {
+    final server = FakeFriends([
+      {'id': 'olya', 'name': 'Оля', 'state': 'friend', 'avatar': ''},
+    ])..profileJson = {'name': 'Оля', 'hidden': true, 'books': []};
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FriendProfilePage(
+          service: server,
+          friend: Friend.fromJson(server.people.single),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('не показує свої книги'), findsOneWidget);
+    expect(find.text('Прочитане'), findsNothing);
+  });
+
+  testWidgets('each cover is downloaded once even after rebuilds', (
+    tester,
+  ) async {
+    final server = FakeFriends([
+      {'id': 'olya', 'name': 'Оля', 'state': 'friend', 'avatar': ''},
+    ]);
+    (server.profileJson['books'] as List).first['cover_path'] = 'olya/1.png';
+    await openFriends(tester, server);
+    await tester.tap(find.text('Оля'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -40));
+      await tester.pumpAndSettle();
+    }
+    expect(server.calls.where((c) => c == 'cover olya/1.png').length, 1);
+    expect(find.byType(Image), findsWidgets);
   });
 }
