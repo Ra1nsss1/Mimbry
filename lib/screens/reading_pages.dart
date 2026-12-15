@@ -1013,188 +1013,204 @@ class _YearStatisticsPageState extends State<YearStatisticsPage> {
       books.map((b) => b.genre),
       includeUnknown: true,
     );
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      children: [
-        Row(
+    // Окремий екран: без Scaffold тут не було б фону й кнопки «назад».
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           children: [
-            Expanded(child: heading(c, 'підсумки $year')),
-            IconButton(
-              tooltip: 'Попередній рік',
-              onPressed: () => setState(() => year--),
-              icon: const Icon(Icons.chevron_left),
+            Row(
+              children: [
+                IconButton.outlined(
+                  tooltip: MaterialLocalizations.of(c).backButtonTooltip,
+                  onPressed: () => Navigator.maybePop(c),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: heading(c, 'підсумки $year')),
+                IconButton(
+                  tooltip: 'Попередній рік',
+                  onPressed: () => setState(() => year--),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  tooltip: 'Наступний рік',
+                  onPressed: () => setState(() => year++),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'Наступний рік',
-              onPressed: () => setState(() => year++),
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-        muted(c, 'твій читацький рік у цифрах'),
-        const SizedBox(height: 18),
-        Panel(
-          child: Row(
-            children: [
-              SizedBox(
-                width: 78,
-                height: 78,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: (books.length / s.data.goal).clamp(0, 1),
-                        strokeWidth: 7,
-                      ),
-                    ),
-                    heading(c, '${books.length}', size: 30),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    heading(c, 'книг прочитано', size: 22),
-                    muted(
-                      c,
-                      year == s.data.goalYear
-                          ? 'ціль: ${s.data.goal}'
-                          : 'за $year',
-                    ),
-                    TextButton(
-                      onPressed: () => openPage(
-                        c,
-                        GoalsPage(bottomBar: GoalsNavigation.of(c)),
-                      ),
-                      child: const Text('мої цілі →'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final item in [
-              ('$pages', 'сторінок'),
-              (average.toStringAsFixed(1), 'середня оцінка'),
-              (
-                '${sessions.map((v) => dayKey(v.date)).toSet().length}',
-                'днів читання',
-              ),
-            ])
-              SizedBox(
-                width: 105,
-                child: Panel(
-                  padding: 12,
-                  child: Column(
-                    children: [
-                      heading(c, item.$1, size: 25),
-                      muted(c, item.$2),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              muted(c, 'КНИГИ ПО МІСЯЦЯХ'),
-              const SizedBox(height: 18),
-              SizedBox(
-                height: 150,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < 12; i++)
-                      Expanded(
-                        child: InkWell(
-                          onTap: () =>
-                              openPage(c, MonthPage(DateTime(year, i + 1))),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                '${counts[i]}',
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                              const SizedBox(height: 4),
-                              Container(
-                                width: 15,
-                                height:
-                                    4 +
-                                    95 * counts[i] / max(1, counts.reduce(max)),
-                                decoration: BoxDecoration(
-                                  color: colors(c).primary,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                '${i + 1}',
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              muted(c, 'ЖАНРИ'),
-              const SizedBox(height: 10),
-              if (genres.isEmpty)
-                const Text('Завершені книги з’являться тут.')
-              else
-                for (final e in genres.entries)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(
+            muted(c, 'твій читацький рік у цифрах'),
+            const SizedBox(height: 18),
+            Panel(
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 78,
+                    height: 78,
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        SizedBox(
-                          width: 90,
-                          child: Text(e.key, overflow: TextOverflow.ellipsis),
-                        ),
-                        Expanded(
-                          child: LinearProgressIndicator(
-                            value: e.value / max(1, books.length),
-                            minHeight: 7,
-                            borderRadius: BorderRadius.circular(6),
+                        SizedBox.expand(
+                          child: CircularProgressIndicator(
+                            value: (books.length / s.data.goal).clamp(0, 1),
+                            strokeWidth: 7,
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Text('${e.value}'),
+                        heading(c, '${books.length}', size: 30),
                       ],
                     ),
                   ),
-            ],
-          ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        heading(c, 'книг прочитано', size: 22),
+                        muted(
+                          c,
+                          year == s.data.goalYear
+                              ? 'ціль: ${s.data.goal}'
+                              : 'за $year',
+                        ),
+                        TextButton(
+                          onPressed: () => openPage(
+                            c,
+                            GoalsPage(bottomBar: GoalsNavigation.of(c)),
+                          ),
+                          child: const Text('мої цілі →'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final item in [
+                  ('$pages', 'сторінок'),
+                  (average.toStringAsFixed(1), 'середня оцінка'),
+                  (
+                    '${sessions.map((v) => dayKey(v.date)).toSet().length}',
+                    'днів читання',
+                  ),
+                ])
+                  SizedBox(
+                    width: 105,
+                    child: Panel(
+                      padding: 12,
+                      child: Column(
+                        children: [
+                          heading(c, item.$1, size: 25),
+                          muted(c, item.$2),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  muted(c, 'КНИГИ ПО МІСЯЦЯХ'),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    height: 150,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (var i = 0; i < 12; i++)
+                          Expanded(
+                            child: InkWell(
+                              onTap: () =>
+                                  openPage(c, MonthPage(DateTime(year, i + 1))),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${counts[i]}',
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    width: 15,
+                                    height:
+                                        4 +
+                                        95 *
+                                            counts[i] /
+                                            max(1, counts.reduce(max)),
+                                    decoration: BoxDecoration(
+                                      color: colors(c).primary,
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    '${i + 1}',
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  muted(c, 'ЖАНРИ'),
+                  const SizedBox(height: 10),
+                  if (genres.isEmpty)
+                    const Text('Завершені книги з’являться тут.')
+                  else
+                    for (final e in genres.entries)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 90,
+                              child: Text(
+                                e.key,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Expanded(
+                              child: LinearProgressIndicator(
+                                value: e.value / max(1, books.length),
+                                minHeight: 7,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text('${e.value}'),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => openPage(c, WrappedPage(year)),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('мій читацький рік'),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => openPage(c, WrappedPage(year)),
-          icon: const Icon(Icons.auto_awesome),
-          label: const Text('мій читацький рік'),
-        ),
-      ],
+      ),
     );
   }
 }
