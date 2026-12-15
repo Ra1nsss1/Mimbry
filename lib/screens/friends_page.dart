@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/friends.dart';
 import '../data/transfer.dart';
 import '../widgets/common.dart';
+import 'friend_profile_page.dart';
 
 class FriendsPage extends StatefulWidget {
   const FriendsPage({super.key, required this.service});
@@ -119,6 +120,15 @@ class _FriendsPageState extends State<FriendsPage> {
         ),
       ),
       title: Text(person.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: person.state == FriendState.friend
+          ? const Text('відкрити профіль')
+          : null,
+      onTap: person.state == FriendState.friend
+          ? () => openPage(
+              context,
+              FriendProfilePage(service: widget.service, friend: person),
+            )
+          : null,
       trailing: switch (person.state) {
         FriendState.friend => IconButton(
           tooltip: 'Видалити з друзів',
