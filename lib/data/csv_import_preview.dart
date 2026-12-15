@@ -9,6 +9,7 @@ class CsvImportPreview {
     this.missingPages = const {},
     this.entries = const [],
     this.seriesHints = const {},
+    this.reviews = const {},
   });
   final List<Book> additions;
   final List<String> skipped;
@@ -17,4 +18,6 @@ class CsvImportPreview {
   final Set<String> missingPages;
   final List<BookEntry> entries;
   final Map<String, ({String name, int number, int? total})> seriesHints;
+  // Відгуки з Goodreads за id книги. Наявний відгук не перезаписується.
+  final Map<String, String> reviews;
 }
