@@ -13,6 +13,15 @@ class CoverFiles {
   CoverFiles({Directory? directory}) : _givenDirectory = directory;
   final Directory? _givenDirectory;
   Future<void> Function(String ref, File target)? fetchMissing;
+
+  /// У браузері немає файлової системи, тому там обкладинку не зберігаємо
+  /// на диск, а одразу завантажуємо з хмари й тримаємо в пам'яті.
+  Future<Uint8List> Function(String ref)? fetchBytes;
+  final _memory = <String, Future<Uint8List>>{};
+  static const _memoryLimit = 200;
+  // Нові обкладинки у браузері, ще не вивантажені в хмару. Їх не можна
+  // викидати з пам'яті, інакше вони загубляться до збереження бібліотеки.
+  final _unsaved = <String, Uint8List>{};
   final _fetching = <String, Future<void>>{};
   Future<Directory>? _root;
   Future<Directory> get directory => _root ??= _openDirectory();
@@ -49,6 +58,26 @@ class CoverFiles {
     return file;
   }
 
+  Future<Uint8List> bytes(String value) async {
+    if (!isLocal(value)) throw const FormatException('Це не власна обкладинка');
+    final fresh = _unsaved[value];
+    if (fresh != null) return fresh;
+    final download = fetchBytes;
+    if (download == null) {
+      throw const FormatException('Обкладинка доступна лише після входу');
+    }
+    if (!_memory.containsKey(value) && _memory.length >= _memoryLimit) {
+      _memory.remove(_memory.keys.first);
+    }
+    try {
+      return await _memory.putIfAbsent(value, () => download(value));
+    } catch (_) {
+      // Невдалу спробу не запам'ятовуємо, щоб кнопка «повторити» працювала.
+      _memory.remove(value);
+      rethrow;
+    }
+  }
+
   Future<String> saveImage(Uint8List bytes) async {
     if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
       throw const FormatException('Обери зображення розміром до 20 МБ');
@@ -73,12 +102,17 @@ class CoverFiles {
         if (data == null) {
           throw const FormatException('Не вдалося прочитати зображення');
         }
-        final name = '${DateTime.now().microsecondsSinceEpoch}.png';
-        final file = File('${(await directory).path}/$name');
-        await file.writeAsBytes(
-          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-          flush: true,
+        final png = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
         );
+        final name = '${DateTime.now().microsecondsSinceEpoch}.png';
+        if (kIsWeb) {
+          _unsaved['local:$name'] = png;
+          return 'local:$name';
+        }
+        final file = File('${(await directory).path}/$name');
+        await file.writeAsBytes(png, flush: true);
         return 'local:$name';
       } finally {
         frame.image.dispose();
@@ -86,6 +120,23 @@ class CoverFiles {
     } finally {
       codec.dispose();
     }
+  }
+
+  /// Вміст обкладинки для вивантаження в хмару: у браузері з пам'яті,
+  /// на телефоні з файлу.
+  Future<Uint8List> readForUpload(String ref) async {
+    if (!kIsWeb) return (await resolve(ref)).readAsBytes();
+    final bytes = _unsaved[ref];
+    if (bytes == null) {
+      throw const FormatException('Обкладинку не знайдено в пам\'яті.');
+    }
+    return bytes;
+  }
+
+  /// Після вивантаження нову обкладинку вже можна тримати у звичайному кеші.
+  void uploaded(String ref) {
+    final bytes = _unsaved.remove(ref);
+    if (bytes != null) _memory[ref] = Future.value(bytes);
   }
 
   Future<Map<String, String>> backup(Iterable<String> values) async {

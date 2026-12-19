@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'cover_transport.dart';
 class CloudCovers {
   CloudCovers(this.client, this.owner, this.files) {
     files.fetchMissing = _download;
+    files.fetchBytes = _bytes;
   }
   static const bucket = 'mimbry-covers';
   final SupabaseClient client;
@@ -68,6 +70,27 @@ class CloudCovers {
     }
   }
 
+  /// Обкладинка одразу в пам'ять, без файлу: для веб-версії.
+  Future<Uint8List> _bytes(String ref) async {
+    final path = paths[ref];
+    if (path != null) {
+      return client.storage
+          .from(bucket)
+          .download(path)
+          .timeout(const Duration(seconds: 30));
+    }
+    if (!legacy.contains(ref)) {
+      throw const FormatException('Файл обкладинки не знайдено.');
+    }
+    final encoded = await client
+        .rpc('read_legacy_cover', params: {'p_ref': ref})
+        .timeout(const Duration(seconds: 30));
+    if (encoded is! String) {
+      throw const FormatException('Резервну обкладинку не знайдено.');
+    }
+    return base64Decode(encoded);
+  }
+
   Future<void> _downloadOnce(String ref, File target) async {
     final path = paths[ref];
     if (path != null) {
@@ -101,13 +124,13 @@ class CloudCovers {
 
   Future<void> upload(String ref, {bool migrate = false}) async {
     if (paths.containsKey(ref) || (!migrate && legacy.contains(ref))) return;
-    final file = await files.resolve(ref);
+    final bytes = await files.readForUpload(ref);
     final path = '$owner/${ref.substring(6)}';
     await client.storage
         .from(bucket)
         .uploadBinary(
           path,
-          await file.readAsBytes(),
+          bytes,
           fileOptions: const FileOptions(
             contentType: 'image/png',
             upsert: true,
@@ -116,6 +139,7 @@ class CloudCovers {
         .timeout(const Duration(seconds: 30));
     // Only publish a path after the upload is acknowledged.
     paths[ref] = path;
+    files.uploaded(ref);
   }
 
   Map<String, String> manifest(Set<String> refs) => {
