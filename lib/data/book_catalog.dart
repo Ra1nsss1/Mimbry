@@ -110,6 +110,24 @@ class BookCatalog {
     }
   }
 
+  Future<BookSuggestion?> _askServer(String isbn) async {
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentSession == null) return null;
+      final response = await client.functions
+          .invoke('catalog-lookup', body: {'isbn': isbn})
+          .timeout(const Duration(seconds: 20));
+      final data = response.data;
+      final book = data is Map ? data['book'] : null;
+      return book is Map
+          ? _cloudSuggestion(isbn, Map<String, dynamic>.from(book))
+          : null;
+    } catch (_) {
+      // Функція недоступна: шукаємо як раніше, прямо з застосунку.
+      return null;
+    }
+  }
+
   static BookSuggestion? _cloudSuggestion(
     String isbn,
     Map<String, dynamic> row,
@@ -223,14 +241,19 @@ class BookCatalog {
 
   Future<BookLookupResult> lookup(String input) async {
     final isbn = canonicalIsbn(input);
-    final cloud = await _findCloudEdition(isbn);
-    if (cloud != null &&
-        cloud.coverUrl != null &&
-        cloud.pages != null &&
-        cloud.genre.isNotEmpty &&
-        cloud.genre != 'Художня література') {
-      return BookLookupResult([cloud]);
-    }
+    bool complete(BookSuggestion? book) =>
+        book != null &&
+        book.coverUrl != null &&
+        book.pages != null &&
+        book.genre.isNotEmpty &&
+        book.genre != 'Художня література';
+    var cloud = await _findCloudEdition(isbn);
+    if (complete(cloud)) return BookLookupResult([cloud!]);
+    // Сервер шукає замість застосунку і зберігає знахідку в каталог.
+    // У браузері це єдиний спосіб дістатися книгарень і Google Books.
+    final server = await _askServer(isbn);
+    if (server != null) cloud = server;
+    if (complete(cloud)) return BookLookupResult([cloud!]);
     final publicEdition = await lookupPublicEdition(isbn);
     if (publicEdition != null &&
         publicEdition.coverUrl != null &&
@@ -346,10 +369,11 @@ class BookCatalog {
           ? [bohdan]
           : books.map((book) => bohdan.fillMissing(book)).toList();
     }
-    if (cloud != null) {
+    final known = cloud;
+    if (known != null) {
       books = books.isEmpty
-          ? [cloud]
-          : books.map((book) => cloud.fillMissing(book)).toList();
+          ? [known]
+          : books.map((book) => known.fillMissing(book)).toList();
     }
     if (publicEdition != null) {
       books = books.isEmpty
