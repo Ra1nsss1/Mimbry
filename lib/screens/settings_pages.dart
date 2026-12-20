@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../auth/account_controller.dart';
@@ -104,16 +105,148 @@ class _WelcomePageState extends State<WelcomePage> {
   }
 }
 
-class _WelcomeIntro extends StatelessWidget {
+// Три слайди вітального екрана: заголовок і опис під ілюстрацією.
+const _welcomeSlides = [
+  (
+    title: 'Дім для кожної книжки',
+    text: 'Усі книжки, які ти читаєш, маєш\nабо тільки мрієш прочитати.',
+  ),
+  (
+    title: 'Щоденник читання',
+    text: 'Записуй сторінки, настрій і нотатки,\nа календар збере твої штампи.',
+  ),
+  (
+    title: 'Цілі та підсумки',
+    text: 'Став річну ціль, обирай книгу року\nй дивись, що читаєш найчастіше.',
+  ),
+];
+
+class _WelcomeIntro extends StatefulWidget {
   const _WelcomeIntro({required this.onStart});
 
   final VoidCallback onStart;
 
+  @override
+  State<_WelcomeIntro> createState() => _WelcomeIntroState();
+}
+
+// Слайд, на якому користувач зараз, змінюється, тому віджет має стан.
+class _WelcomeIntroState extends State<_WelcomeIntro> {
   static const paper = Color(0xFFF8EDE6);
   static const ink = Color(0xFF2A1620);
   static const berry = Color(0xFF8E2F4F);
   static const border = Color(0xFFE6CCC6);
   static const surface = Color(0xFFFFFBF7);
+
+  final pages = PageController();
+  int page = 0;
+
+  @override
+  void dispose() {
+    pages.dispose();
+    super.dispose();
+  }
+
+  void openSlide(int index) => pages.animateToPage(
+    index,
+    duration: const Duration(milliseconds: 300),
+    curve: Curves.easeOut,
+  );
+
+  // Ілюстрація слайда. Перший слайд — готова картинка, інші дві
+  // складені з лисички та обкладинок у такій самій рожевій арці.
+  Widget slideImage(int index, double scale) {
+    if (index == 0) {
+      return Stack(
+        clipBehavior: Clip.hardEdge,
+        children: [
+          Positioned(
+            left: -30 * scale,
+            top: -107 * scale,
+            width: 390 * scale,
+            height: 844 * scale,
+            child: Image.asset(
+              'assets/images/welcome_reference.png',
+              fit: BoxFit.fill,
+              excludeFromSemantics: true,
+            ),
+          ),
+        ],
+      );
+    }
+    Widget stamp(String day, bool done) => Container(
+      width: 46 * scale,
+      height: 46 * scale,
+      margin: EdgeInsets.symmetric(horizontal: 5 * scale),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done ? berry : surface,
+        border: Border.all(color: berry, width: 1.5),
+      ),
+      child: Text(
+        day,
+        style: TextStyle(
+          fontFamily: 'PTSerif',
+          fontSize: 18 * scale,
+          color: done ? Colors.white : ink,
+        ),
+      ),
+    );
+    Widget book(int i, double angle) => Transform.rotate(
+      angle: angle,
+      child: Container(
+        width: 74 * scale,
+        height: 111 * scale,
+        margin: EdgeInsets.symmetric(horizontal: 4 * scale),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(4 * scale),
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.asset(
+          'assets/images/cover_$i.png',
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+        ),
+      ),
+    );
+    return Container(
+      margin: EdgeInsets.symmetric(horizontal: 6 * scale),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4CFDA),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(165 * scale)),
+      ),
+      child: Column(
+        children: [
+          SizedBox(height: 96 * scale),
+          if (index == 1)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                stamp('14', true),
+                stamp('15', true),
+                stamp('16', true),
+                stamp('17', false),
+              ],
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [book(0, -0.08), book(3, 0), book(4, 0.08)],
+            ),
+          const Spacer(),
+          Image.asset(
+            'assets/images/fox.png',
+            height: 190 * scale,
+            excludeFromSemantics: true,
+          ),
+          SizedBox(height: 16 * scale),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext c) => Scaffold(
@@ -157,21 +290,18 @@ class _WelcomeIntro extends StatelessWidget {
                       child: SizedBox(
                         width: 330 * scale,
                         height: 444 * scale,
-                        child: Stack(
-                          clipBehavior: Clip.hardEdge,
-                          children: [
-                            Positioned(
-                              left: -30 * scale,
-                              top: -107 * scale,
-                              width: 390 * scale,
-                              height: 844 * scale,
-                              child: Image.asset(
-                                'assets/images/welcome_reference.png',
-                                fit: BoxFit.fill,
-                                excludeFromSemantics: true,
-                              ),
-                            ),
-                          ],
+                        // У браузері слайди можна тягнути й мишкою,
+                        // а не лише пальцем.
+                        child: ScrollConfiguration(
+                          behavior: ScrollConfiguration.of(c).copyWith(
+                            dragDevices: PointerDeviceKind.values.toSet(),
+                          ),
+                          child: PageView.builder(
+                            controller: pages,
+                            itemCount: _welcomeSlides.length,
+                            onPageChanged: (i) => setState(() => page = i),
+                            itemBuilder: (c, i) => slideImage(i, scale),
+                          ),
                         ),
                       ),
                     ),
@@ -182,7 +312,7 @@ class _WelcomeIntro extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'Дім для кожної книжки',
+                            _welcomeSlides[page].title,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: 'PTSerif',
@@ -193,7 +323,7 @@ class _WelcomeIntro extends StatelessWidget {
                           ),
                           SizedBox(height: 9 * scale),
                           Text(
-                            'Усі книжки, які ти читаєш, маєш\nабо тільки мрієш прочитати.',
+                            _welcomeSlides[page].text,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 14 * scale,
@@ -201,27 +331,48 @@ class _WelcomeIntro extends StatelessWidget {
                               color: const Color(0xFF74565F),
                             ),
                           ),
-                          SizedBox(height: 17 * scale),
+                          SizedBox(height: 9 * scale),
+                          // Кружечки: активний довший. Натискання гортає
+                          // на відповідний слайд. Відступи навколо кружечка
+                          // роблять зону натискання більшою за сам кружечок.
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              for (var i = 0; i < 3; i++)
-                                Container(
-                                  width: (i == 0 ? 22 : 8) * scale,
-                                  height: 8 * scale,
-                                  margin: EdgeInsets.only(
-                                    right: i < 2 ? 6 * scale : 0,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: i == 0
-                                        ? berry
-                                        : const Color(0xFFD9C0BB),
-                                    borderRadius: BorderRadius.circular(8),
+                              for (var i = 0; i < _welcomeSlides.length; i++)
+                                Semantics(
+                                  button: true,
+                                  selected: i == page,
+                                  label:
+                                      'Слайд ${i + 1} з ${_welcomeSlides.length}',
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () => openSlide(i),
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 3 * scale,
+                                        vertical: 8 * scale,
+                                      ),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
+                                        width: (i == page ? 22 : 8) * scale,
+                                        height: 8 * scale,
+                                        decoration: BoxDecoration(
+                                          color: i == page
+                                              ? berry
+                                              : const Color(0xFFD9C0BB),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                             ],
                           ),
-                          SizedBox(height: 14 * scale),
+                          SizedBox(height: 6 * scale),
                           FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: berry,
@@ -232,7 +383,7 @@ class _WelcomeIntro extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            onPressed: onStart,
+                            onPressed: widget.onStart,
                             child: const Text('Почати'),
                           ),
                           SizedBox(height: 11 * scale),
