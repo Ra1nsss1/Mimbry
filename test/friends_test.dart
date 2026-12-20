@@ -230,8 +230,43 @@ void main() {
       find.text('Прочитана'),
       findsWidgets,
     ); // назва ще й на заглушці обкладинки
-    expect(find.text('Дуже раджу'), findsOneWidget);
-    expect(find.text('прочитано книг: 1'), findsOneWidget);
+    expect(find.text('Дуже раджу'), findsOneWidget); // в останніх відгуках
+    expect(find.text('Останні відгуки'), findsOneWidget);
+    expect(find.text('25%'), findsOneWidget);
+    expect(find.text('прочитано'), findsOneWidget); // підпис статистики
+  });
+
+  testWidgets('tapping a cover on the shelf shows the review', (tester) async {
+    final server = FakeFriends([
+      {'id': 'olya', 'name': 'Оля', 'state': 'friend', 'avatar': ''},
+    ]);
+    await openFriends(tester, server);
+    await tester.tap(find.text('Оля'));
+    await tester.pumpAndSettle();
+    // Значок відгуку є лише на плитці полиці.
+    final tile = find.byIcon(Icons.chat_bubble_outline);
+    await tester.scrollUntilVisible(
+      tile,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Дуже раджу'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('прочитано 1.12.2026'), findsWidgets);
+  });
+
+  test('big page counts fit into a stat tile', () {
+    expect(compactNumber(9800), '9800');
+    expect(compactNumber(12345), '12,3 тис');
+    expect(compactNumber(20000), '20 тис');
   });
 
   testWidgets('hidden profile shows only the name', (tester) async {
@@ -262,7 +297,7 @@ void main() {
     await tester.tap(find.text('Оля'));
     await tester.pumpAndSettle();
     for (var i = 0; i < 3; i++) {
-      await tester.drag(find.byType(ListView), const Offset(0, -40));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
       await tester.pumpAndSettle();
     }
     expect(server.calls.where((c) => c == 'cover olya/1.png').length, 1);
