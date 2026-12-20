@@ -3,15 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mimbry/widgets/centered_form.dart';
 
 void main() {
-  Future<Rect> placeForm(WidgetTester tester, Size screen) async {
+  Future<Rect> placeForm(
+    WidgetTester tester,
+    Size screen, {
+    double maxWidth = 480,
+  }) async {
     tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: CenteredForm(
-            children: [SizedBox(key: Key('field'), height: 200)],
+            maxWidth: maxWidth,
+            children: const [SizedBox(key: Key('field'), height: 200)],
           ),
         ),
       ),
@@ -32,6 +37,23 @@ void main() {
     expect(field.center.dy, closeTo(450, 1));
     expect(field.center.dx, closeTo(720, 1));
     expect(field.width, CenteredForm.wideMaxWidth - 48);
+  });
+
+  testWidgets('An unlimited form (new password) is full width only on phone', (
+    tester,
+  ) async {
+    final phone = await placeForm(
+      tester,
+      const Size(600, 900),
+      maxWidth: double.infinity,
+    );
+    expect(phone.width, 600 - 48);
+    final laptop = await placeForm(
+      tester,
+      const Size(1900, 950),
+      maxWidth: double.infinity,
+    );
+    expect(laptop.width, CenteredForm.wideMaxWidth - 48);
   });
 
   testWidgets('A phone on its side keeps the phone layout', (tester) async {

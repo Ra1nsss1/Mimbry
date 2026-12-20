@@ -553,8 +553,10 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
+        // На телефоні ширина не обмежена, як і раніше; на великому екрані
+        // форма стає посередині й не розтягується на все вікно.
+        child: CenteredForm(
+          maxWidth: double.infinity,
           children: [
             const Text('Пошту підтверджено. Встанови новий пароль.'),
             const SizedBox(height: 24),
