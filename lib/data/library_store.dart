@@ -32,6 +32,7 @@ class LibraryStore extends ChangeNotifier {
   String? error;
   bool loaded = false;
   Future<void> _pending = Future.value();
+  String? _queued;
   static const key = 'mimbry.library.v1';
   final String storageKey;
   final SupabaseClient? cloud;
@@ -183,8 +184,14 @@ class LibraryStore extends ChangeNotifier {
 
   Future<void> save() {
     notifyListeners();
-    final snapshot = jsonEncode(data.toJson());
+    // Якщо попереднє збереження ще йде, а користувач уже змінив щось нове,
+    // проміжні стани не відправляємо: наступний крок черги збереже останній.
+    _queued = jsonEncode(data.toJson());
     _pending = _pending.then((_) async {
+      final snapshot = _queued;
+      if (snapshot == null) return;
+      _queued = null;
+      final before = error;
       try {
         if (cloud == null) {
           await _prefs.setString(storageKey, snapshot);
@@ -195,7 +202,9 @@ class LibraryStore extends ChangeNotifier {
       } catch (e) {
         error = librarySaveError(e);
       }
-      notifyListeners();
+      // Екрани вже показують нові дані; перебудовуємо їх лише, якщо
+      // з'явилась або зникла помилка збереження.
+      if (error != before) notifyListeners();
     });
     return _pending;
   }
