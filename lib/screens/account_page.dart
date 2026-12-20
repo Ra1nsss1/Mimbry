@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../auth/account_controller.dart';
 import '../auth/account_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/centered_form.dart';
 
 class AccountTile extends StatelessWidget {
   const AccountTile({super.key});
@@ -216,312 +217,292 @@ class _AccountPageState extends State<AccountPage> {
               )
             : AppBar(title: const Text('Акаунт mimbry')),
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: ListView(
-                padding: const EdgeInsets.all(24),
-                children: [
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ],
-                  if (account?.user != null) ...[
-                    const Icon(Icons.verified_user_outlined, size: 52),
-                    const SizedBox(height: 16),
-                    Text(
-                      account!.user!.email,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Твоя бібліотека зберігається у цьому акаунті.'),
-                    const SizedBox(height: 24),
-                    OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () async {
-                              final yes = await showDialog<bool>(
-                                context: context,
-                                builder: (c) => AlertDialog(
-                                  title: const Text('Вийти з акаунта?'),
-                                  content: const Text(
-                                    'Після виходу для доступу до бібліотеки потрібно знову увійти.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(c, false),
-                                      child: const Text('Скасувати'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () => Navigator.pop(c, true),
-                                      child: const Text('Вийти'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (yes == true) await _run(service!.signOut);
-                            },
-                      child: Text(_busy ? 'Виходжу…' : 'Вийти з акаунта'),
-                    ),
-                  ] else if (service == null) ...[
-                    Text(
-                      'Акаунти ще не підключені',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Для входу й реєстрації потрібно налаштувати підключення до сервера.',
-                    ),
-                  ] else ...[
-                    Text(
-                      login ? 'З поверненням' : _title,
-                      style: theme.textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 5),
-                    if (login)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Увійди, щоб побачити свої полиці.',
-                              style: TextStyle(color: palette.onSurfaceVariant),
-                            ),
-                          ),
-                          Image.asset(
-                            'assets/images/fox.png',
-                            width: 56,
-                            height: 47,
-                            excludeFromSemantics: true,
-                          ),
-                        ],
-                      )
-                    else
-                      const Text(
-                        'Увійди, щоб відкрити бібліотеку свого акаунта.',
-                      ),
-                    SizedBox(height: login ? 7 : 24),
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: palette.surface,
-                        border: Border.all(color: palette.outline),
-                        borderRadius: BorderRadius.circular(17),
-                      ),
-                      child: Form(
-                        key: _form,
-                        child: AutofillGroup(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (_codeMode) ...[
-                                Text(
-                                  'Введи код із листа для ${_email.text.trim()}',
-                                ),
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  key: const ValueKey('account-code'),
-                                  controller: _code,
-                                  enabled: !_busy,
-                                  keyboardType: TextInputType.number,
-                                  autofillHints: const [
-                                    AutofillHints.oneTimeCode,
-                                  ],
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: const InputDecoration(
-                                    labelText: 'Код із листа',
-                                  ),
-                                  validator: (value) =>
-                                      RegExp(r'^\d{6,10}$')
-                                          .hasMatch(value ?? '')
-                                      ? null
-                                      : 'Введи код із листа повністю',
-                                ),
-                              ] else
-                                TextFormField(
-                                  key: const ValueKey('account-email'),
-                                  controller: _email,
-                                  enabled: !_busy,
-                                  keyboardType: TextInputType.emailAddress,
-                                  autocorrect: false,
-                                  textCapitalization: TextCapitalization.none,
-                                  autofillHints: const [AutofillHints.email],
-                                  decoration: login
-                                      ? loginField('ПОШТА')
-                                      : const InputDecoration(
-                                          labelText: 'Електронна пошта',
-                                        ),
-                                  validator: emailError,
-                                ),
-                              if (_passwordMode) ...[
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  key: const ValueKey('account-password'),
-                                  controller: _password,
-                                  enabled: !_busy,
-                                  obscureText: !_visible,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  autofillHints: [
-                                    _mode == _Mode.signup
-                                        ? AutofillHints.newPassword
-                                        : AutofillHints.password,
-                                  ],
-                                  decoration: login
-                                      ? loginField(
-                                          'ПАРОЛЬ',
-                                          suffix: TextButton(
-                                            onPressed: _busy
-                                                ? null
-                                                : () => setState(
-                                                    () => _visible = !_visible,
-                                                  ),
-                                            child: Text(
-                                              _visible
-                                                  ? 'приховати'
-                                                  : 'показати',
-                                            ),
-                                          ),
-                                        )
-                                      : InputDecoration(
-                                          labelText: 'Пароль',
-                                          suffixIcon: IconButton(
-                                            tooltip: _visible
-                                                ? 'Приховати пароль'
-                                                : 'Показати пароль',
-                                            onPressed: () => setState(
-                                              () => _visible = !_visible,
-                                            ),
-                                            icon: Icon(
-                                              _visible
-                                                  ? Icons
-                                                        .visibility_off_outlined
-                                                  : Icons.visibility_outlined,
-                                            ),
-                                          ),
-                                        ),
-                                  validator: (value) => _mode == _Mode.signup
-                                      ? passwordError(value)
-                                      : ((value ?? '').isEmpty
-                                            ? 'Введи пароль'
-                                            : null),
-                                ),
-                              ],
-                              if (_mode == _Mode.signup) ...[
-                                const SizedBox(height: 16),
-                                TextFormField(
-                                  key: const ValueKey('account-repeat'),
-                                  controller: _repeat,
-                                  enabled: !_busy,
-                                  obscureText: !_visible,
-                                  autocorrect: false,
-                                  enableSuggestions: false,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Повтори пароль',
-                                  ),
-                                  validator: (value) => value == _password.text
-                                      ? null
-                                      : 'Паролі не збігаються',
-                                ),
-                              ],
-                              if (login)
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () => _changeMode(_Mode.recovery),
-                                    child: const Text('Забув пароль'),
-                                  ),
-                                )
-                              else
-                                const SizedBox(height: 24),
-                              FilledButton(
-                                key: const ValueKey('account-submit'),
-                                onPressed: _busy
-                                    ? null
-                                    : () => _submit(service),
-                                child: Text(
-                                  _busy
-                                      ? 'Зачекай…'
-                                      : switch (_mode) {
-                                          _Mode.login => 'Увійти',
-                                          _Mode.signup => 'Зареєструватися',
-                                          _Mode.confirm => 'Підтвердити пошту',
-                                          _Mode.recovery => 'Надіслати код',
-                                          _Mode.recoveryCode =>
-                                            'Перевірити код',
-                                        },
-                                ),
+          child: CenteredForm(
+            children: [
+              if (_error != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              if (account?.user != null) ...[
+                const Icon(Icons.verified_user_outlined, size: 52),
+                const SizedBox(height: 16),
+                Text(
+                  account!.user!.email,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                const Text('Твоя бібліотека зберігається у цьому акаунті.'),
+                const SizedBox(height: 24),
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final yes = await showDialog<bool>(
+                            context: context,
+                            builder: (c) => AlertDialog(
+                              title: const Text('Вийти з акаунта?'),
+                              content: const Text(
+                                'Після виходу для доступу до бібліотеки потрібно знову увійти.',
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_codeMode)
-                      TextButton(
-                        onPressed: _busy || _cooldown > 0
-                            ? null
-                            : () => _resend(service),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(c, false),
+                                  child: const Text('Скасувати'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(c, true),
+                                  child: const Text('Вийти'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (yes == true) await _run(service!.signOut);
+                        },
+                  child: Text(_busy ? 'Виходжу…' : 'Вийти з акаунта'),
+                ),
+              ] else if (service == null) ...[
+                Text(
+                  'Акаунти ще не підключені',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Для входу й реєстрації потрібно налаштувати підключення до сервера.',
+                ),
+              ] else ...[
+                Text(
+                  login ? 'З поверненням' : _title,
+                  style: theme.textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 5),
+                if (login)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
                         child: Text(
-                          _cooldown > 0
-                              ? 'Новий код через $_cooldown с'
-                              : 'Надіслати код повторно',
+                          'Увійди, щоб побачити свої полиці.',
+                          style: TextStyle(color: palette.onSurfaceVariant),
                         ),
                       ),
-                    if (_mode == _Mode.login) ...[
-                      const SizedBox(height: 20),
-                      Center(
-                        child: Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            const Text('Ще немає акаунта?'),
-                            TextButton(
-                              onPressed: _busy
+                      // На великому екрані лисичка вдвічі більша.
+                      Image.asset(
+                        'assets/images/fox.png',
+                        width: CenteredForm.isWide(context) ? 112 : 56,
+                        height: CenteredForm.isWide(context) ? 94 : 47,
+                        excludeFromSemantics: true,
+                      ),
+                    ],
+                  )
+                else
+                  const Text('Увійди, щоб відкрити бібліотеку свого акаунта.'),
+                SizedBox(height: login ? 7 : 24),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    border: Border.all(color: palette.outline),
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                  child: Form(
+                    key: _form,
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_codeMode) ...[
+                            Text(
+                              'Введи код із листа для ${_email.text.trim()}',
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              key: const ValueKey('account-code'),
+                              controller: _code,
+                              enabled: !_busy,
+                              keyboardType: TextInputType.number,
+                              autofillHints: const [AutofillHints.oneTimeCode],
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Код із листа',
+                              ),
+                              validator: (value) =>
+                                  RegExp(r'^\d{6,10}$').hasMatch(value ?? '')
                                   ? null
-                                  : () => _changeMode(_Mode.signup),
-                              child: const Text('Створити акаунт'),
+                                  : 'Введи код із листа повністю',
+                            ),
+                          ] else
+                            TextFormField(
+                              key: const ValueKey('account-email'),
+                              controller: _email,
+                              enabled: !_busy,
+                              keyboardType: TextInputType.emailAddress,
+                              autocorrect: false,
+                              textCapitalization: TextCapitalization.none,
+                              autofillHints: const [AutofillHints.email],
+                              decoration: login
+                                  ? loginField('ПОШТА')
+                                  : const InputDecoration(
+                                      labelText: 'Електронна пошта',
+                                    ),
+                              validator: emailError,
+                            ),
+                          if (_passwordMode) ...[
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              key: const ValueKey('account-password'),
+                              controller: _password,
+                              enabled: !_busy,
+                              obscureText: !_visible,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              autofillHints: [
+                                _mode == _Mode.signup
+                                    ? AutofillHints.newPassword
+                                    : AutofillHints.password,
+                              ],
+                              decoration: login
+                                  ? loginField(
+                                      'ПАРОЛЬ',
+                                      suffix: TextButton(
+                                        onPressed: _busy
+                                            ? null
+                                            : () => setState(
+                                                () => _visible = !_visible,
+                                              ),
+                                        child: Text(
+                                          _visible ? 'приховати' : 'показати',
+                                        ),
+                                      ),
+                                    )
+                                  : InputDecoration(
+                                      labelText: 'Пароль',
+                                      suffixIcon: IconButton(
+                                        tooltip: _visible
+                                            ? 'Приховати пароль'
+                                            : 'Показати пароль',
+                                        onPressed: () => setState(
+                                          () => _visible = !_visible,
+                                        ),
+                                        icon: Icon(
+                                          _visible
+                                              ? Icons.visibility_off_outlined
+                                              : Icons.visibility_outlined,
+                                        ),
+                                      ),
+                                    ),
+                              validator: (value) => _mode == _Mode.signup
+                                  ? passwordError(value)
+                                  : ((value ?? '').isEmpty
+                                        ? 'Введи пароль'
+                                        : null),
                             ),
                           ],
+                          if (_mode == _Mode.signup) ...[
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              key: const ValueKey('account-repeat'),
+                              controller: _repeat,
+                              enabled: !_busy,
+                              obscureText: !_visible,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: const InputDecoration(
+                                labelText: 'Повтори пароль',
+                              ),
+                              validator: (value) => value == _password.text
+                                  ? null
+                                  : 'Паролі не збігаються',
+                            ),
+                          ],
+                          if (login)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _changeMode(_Mode.recovery),
+                                child: const Text('Забув пароль'),
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 24),
+                          FilledButton(
+                            key: const ValueKey('account-submit'),
+                            onPressed: _busy ? null : () => _submit(service),
+                            child: Text(
+                              _busy
+                                  ? 'Зачекай…'
+                                  : switch (_mode) {
+                                      _Mode.login => 'Увійти',
+                                      _Mode.signup => 'Зареєструватися',
+                                      _Mode.confirm => 'Підтвердити пошту',
+                                      _Mode.recovery => 'Надіслати код',
+                                      _Mode.recoveryCode => 'Перевірити код',
+                                    },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (_codeMode)
+                  TextButton(
+                    onPressed: _busy || _cooldown > 0
+                        ? null
+                        : () => _resend(service),
+                    child: Text(
+                      _cooldown > 0
+                          ? 'Новий код через $_cooldown с'
+                          : 'Надіслати код повторно',
+                    ),
+                  ),
+                if (_mode == _Mode.login) ...[
+                  const SizedBox(height: 20),
+                  Center(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text('Ще немає акаунта?'),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _changeMode(_Mode.signup),
+                          child: const Text('Створити акаунт'),
                         ),
-                      ),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () {
-                                if (emailError(_email.text) != null) {
-                                  setState(
-                                    () => _error = 'Введи пошту у полі вище, потім відкрий підтвердження.',
-                                  );
-                                  return;
-                                }
-                                _changeMode(_Mode.confirm);
-                              },
-                        child: const Text('Маю код підтвердження'),
-                      ),
-                    ] else
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _changeMode(_Mode.login),
-                        child: const Text('Повернутися до входу'),
-                      ),
-                  ],
-                  if (_notice != null) ...[
-                    const SizedBox(height: 16),
-                    Text(_notice!, semanticsLabel: _notice),
-                  ],
-                ],
-              ),
-            ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            if (emailError(_email.text) != null) {
+                              setState(
+                                () => _error = 'Введи пошту у полі вище, потім відкрий підтвердження.',
+                              );
+                              return;
+                            }
+                            _changeMode(_Mode.confirm);
+                          },
+                    child: const Text('Маю код підтвердження'),
+                  ),
+                ] else
+                  TextButton(
+                    onPressed: _busy ? null : () => _changeMode(_Mode.login),
+                    child: const Text('Повернутися до входу'),
+                  ),
+              ],
+              if (_notice != null) ...[
+                const SizedBox(height: 16),
+                Text(_notice!, semanticsLabel: _notice),
+              ],
+            ],
           ),
         ),
       ),
