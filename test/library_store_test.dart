@@ -13,6 +13,22 @@ void main() {
     () => SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty(),
   );
+  test(
+    'Quick changes in a row are written once with the latest data',
+    () async {
+      final prefs = _CountingPrefs();
+      SharedPreferencesAsyncPlatform.instance = prefs;
+      final store = LibraryStore();
+      await store.load();
+      await Future.wait([
+        for (var i = 1; i <= 5; i++) (store..data.name = 'v$i').save(),
+      ]);
+      expect(prefs.writes, 1);
+      final again = LibraryStore();
+      await again.load();
+      expect(again.data.name, 'v5');
+    },
+  );
   test('Reading progress survives creating a new store', () async {
     final first = LibraryStore();
     await first.load();
@@ -114,4 +130,18 @@ void main() {
     expect(store.error, isNotNull);
     expect(await prefs.getString(LibraryStore.key), 'invalid json');
   });
+}
+
+final class _CountingPrefs extends InMemorySharedPreferencesAsync {
+  _CountingPrefs() : super.empty();
+  int writes = 0;
+  @override
+  Future<bool> setString(
+    String key,
+    String value,
+    SharedPreferencesOptions options,
+  ) {
+    writes++;
+    return super.setString(key, value, options);
+  }
 }
