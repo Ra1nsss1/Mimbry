@@ -19,6 +19,9 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int index = 0;
   bool showLibrary = false;
+  // Вкладку будуємо лише після першого відкриття: на старті не рахуємо
+  // статистику й не вантажимо полиці, яких людина ще не бачила.
+  final opened = <int>{0};
   @override
   Widget build(BuildContext c) {
     final store = LibraryScope.of(c);
@@ -29,6 +32,7 @@ class _HomeShellState extends State<HomeShell> {
           Navigator.of(routeContext).popUntil((route) => route == shellRoute);
           setState(() => index = value);
         });
+    opened.add(index);
     final pages = [
       HomePage(notificationsBar: (context) => routeBar(context, 0)),
       IndexedStack(
@@ -69,7 +73,13 @@ class _HomeShellState extends State<HomeShell> {
                   bottomBar: (context) => routeBar(context, 1),
                   child: GoalsNavigation(
                     bottomBar: (context) => routeBar(context, 2),
-                    child: IndexedStack(index: index, children: pages),
+                    child: IndexedStack(
+                      index: index,
+                      children: [
+                        for (final (i, page) in pages.indexed)
+                          opened.contains(i) ? page : const SizedBox.shrink(),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1018,187 +1028,196 @@ class _ShelvesPageState extends State<ShelvesPage> {
         p.brightness == Brightness.light &&
         p.primary == const Color(0xFF8E2F4F);
     final active = blossom ? const Color(0xFF4A2437) : p.primary;
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 13),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: heading(c, 'полиці', size: 36)),
-                  IconButton.outlined(
-                    tooltip: 'Бібліотека і пошук',
-                    style: IconButton.styleFrom(backgroundColor: p.surface),
-                    onPressed:
-                        widget.onOpenLibrary ??
-                        () => openPage(c, const LibraryPage()),
-                    icon: const Icon(Icons.filter_list_rounded, size: 20),
-                  ),
-                ],
-              ),
-              Text(
-                '${owned.length} КНИГ · $seriesCount СЕРІЙ',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: p.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 11),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: p.outline),
-                ),
-                child: Row(
+    // Слівери будують лише ті обкладинки, що видно на екрані.
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    for (final value in modes)
-                      Expanded(
-                        child: Semantics(
-                          selected: mode == value,
-                          button: true,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(24),
-                            onTap: () => setState(() => mode = value),
-                            child: Ink(
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: mode == value
-                                    ? active
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  value,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: mode == value
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    color: mode == value
-                                        ? p.onPrimary
-                                        : p.onSurfaceVariant,
+                    Expanded(child: heading(c, 'полиці', size: 36)),
+                    IconButton.outlined(
+                      tooltip: 'Бібліотека і пошук',
+                      style: IconButton.styleFrom(backgroundColor: p.surface),
+                      onPressed:
+                          widget.onOpenLibrary ??
+                          () => openPage(c, const LibraryPage()),
+                      icon: const Icon(Icons.filter_list_rounded, size: 20),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${owned.length} КНИГ · $seriesCount СЕРІЙ',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: p.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 11),
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: p.outline),
+                  ),
+                  child: Row(
+                    children: [
+                      for (final value in modes)
+                        Expanded(
+                          child: Semantics(
+                            selected: mode == value,
+                            button: true,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(24),
+                              onTap: () => setState(() => mode = value),
+                              child: Ink(
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: mode == value
+                                      ? active
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    value,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: mode == value
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: mode == value
+                                          ? p.onPrimary
+                                          : p.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 7),
-              Pills<ReadingStatus?>(
-                items: {
-                  null: 'усі',
-                  for (final value in ReadingStatus.values) value: value.label,
-                },
-                selected: status,
-                onSelect: (value) => setState(() {
-                  status = value;
-                  cabinet = 0;
-                }),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                key: ValueKey(
-                  'shelves-genre-$selectedGenre-${genreKeys.join('|')}',
-                ),
-                initialValue: selectedGenre,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Жанр'),
-                items: [
-                  DropdownMenuItem<String>(
-                    value: null,
-                    child: Text('Усі жанри · ${statusBooks.length}'),
+                    ],
                   ),
-                  for (final key in genreKeys)
-                    DropdownMenuItem<String>(
-                      value: key,
-                      child: Text(
-                        '${genres[key]} · ${genreCounts[key] ?? 0}',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) => setState(() {
-                  genre = value;
-                  cabinet = 0;
-                }),
-              ),
-              if (mode == 'корінці' && books.isNotEmpty)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      tooltip: 'Попередня шафа',
-                      onPressed: currentCabinet == 0
-                          ? null
-                          : () => setState(() => cabinet = currentCabinet - 1),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'Шафа ${currentCabinet + 1} із $cabinetCount',
-                        textAlign: TextAlign.center,
-                        semanticsLabel:
-                            'Шафа ${currentCabinet + 1} із $cabinetCount',
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Наступна шафа',
-                      onPressed: currentCabinet + 1 >= cabinetCount
-                          ? null
-                          : () => setState(() => cabinet = currentCabinet + 1),
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
                 ),
-            ],
+                const SizedBox(height: 7),
+                Pills<ReadingStatus?>(
+                  items: {
+                    null: 'усі',
+                    for (final value in ReadingStatus.values)
+                      value: value.label,
+                  },
+                  selected: status,
+                  onSelect: (value) => setState(() {
+                    status = value;
+                    cabinet = 0;
+                  }),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  key: ValueKey(
+                    'shelves-genre-$selectedGenre-${genreKeys.join('|')}',
+                  ),
+                  initialValue: selectedGenre,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Жанр'),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: null,
+                      child: Text('Усі жанри · ${statusBooks.length}'),
+                    ),
+                    for (final key in genreKeys)
+                      DropdownMenuItem<String>(
+                        value: key,
+                        child: Text(
+                          '${genres[key]} · ${genreCounts[key] ?? 0}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    genre = value;
+                    cabinet = 0;
+                  }),
+                ),
+                if (mode == 'корінці' && books.isNotEmpty)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: 'Попередня шафа',
+                        onPressed: currentCabinet == 0
+                            ? null
+                            : () =>
+                                  setState(() => cabinet = currentCabinet - 1),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Шафа ${currentCabinet + 1} із $cabinetCount',
+                          textAlign: TextAlign.center,
+                          semanticsLabel:
+                              'Шафа ${currentCabinet + 1} із $cabinetCount',
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Наступна шафа',
+                        onPressed: currentCabinet + 1 >= cabinetCount
+                            ? null
+                            : () =>
+                                  setState(() => cabinet = currentCabinet + 1),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
         if (mode == 'обкладинки')
-          Padding(
+          SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: books.isEmpty
-                ? const EmptyState('На цій полиці ще немає книг.')
+            sliver: books.isEmpty
+                ? const SliverToBoxAdapter(
+                    child: EmptyState('На цій полиці ще немає книг.'),
+                  )
                 : BookGrid(books: books),
           )
         else
-          ColoredBox(
-            color: blossom ? const Color(0xFFF0C9D1) : p.primaryContainer,
-            child: CustomPaint(
-              painter: _ShelfWallpaper(
-                blossom
-                    ? const Color(0xFFF9E3E7)
-                    : p.surface.withValues(alpha: .45),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 17, 14, 44),
-                child: books.isEmpty
-                    ? const EmptyState('На цій полиці ще немає книг.')
-                    : Column(
-                        children: [
-                          for (
-                            var offset = firstBook;
-                            offset < lastBook;
-                            offset += 8
-                          )
-                            _ShelfBoard(
-                              books: books.skip(offset).take(8).toList(),
-                              index: offset ~/ 8,
-                            ),
-                        ],
-                      ),
+          SliverToBoxAdapter(
+            child: ColoredBox(
+              color: blossom ? const Color(0xFFF0C9D1) : p.primaryContainer,
+              child: CustomPaint(
+                painter: _ShelfWallpaper(
+                  blossom
+                      ? const Color(0xFFF9E3E7)
+                      : p.surface.withValues(alpha: .45),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 17, 14, 44),
+                  child: books.isEmpty
+                      ? const EmptyState('На цій полиці ще немає книг.')
+                      : Column(
+                          children: [
+                            for (
+                              var offset = firstBook;
+                              offset < lastBook;
+                              offset += 8
+                            )
+                              _ShelfBoard(
+                                books: books.skip(offset).take(8).toList(),
+                                index: offset ~/ 8,
+                              ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),
@@ -1267,35 +1286,18 @@ class _ShelfBoard extends StatelessWidget {
 }
 
 class BookGrid extends StatelessWidget {
-  const BookGrid({
-    super.key,
-    required this.books,
-    this.sliver = false,
-    this.onSelect,
-  });
+  const BookGrid({super.key, required this.books, this.onSelect});
   final List<Book> books;
-  final bool sliver;
   final ValueChanged<Book>? onSelect;
 
   @override
-  Widget build(BuildContext c) => sliver
-      ? SliverLayoutBuilder(
-          builder: (c, constraints) => SliverGrid.builder(
-            gridDelegate: _gridDelegate(c, constraints.crossAxisExtent),
-            itemCount: books.length,
-            itemBuilder: _tile,
-          ),
-        )
-      : LayoutBuilder(
-          builder: (c, constraints) => GridView.builder(
-            padding: EdgeInsets.zero,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: _gridDelegate(c, constraints.maxWidth),
-            itemCount: books.length,
-            itemBuilder: _tile,
-          ),
-        );
+  Widget build(BuildContext c) => SliverLayoutBuilder(
+    builder: (c, constraints) => SliverGrid.builder(
+      gridDelegate: _gridDelegate(c, constraints.crossAxisExtent),
+      itemCount: books.length,
+      itemBuilder: _tile,
+    ),
+  );
 
   SliverGridDelegate _gridDelegate(BuildContext c, double width) {
     final columns = width > 560 ? 4 : 3;
@@ -1554,7 +1556,6 @@ class _LibraryPageState extends State<LibraryPage> {
                 )
               : BookGrid(
                   books: books,
-                  sliver: true,
                   onSelect: widget.selectForReading
                       ? (book) => Navigator.pop(c, book)
                       : null,
