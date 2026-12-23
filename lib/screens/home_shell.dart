@@ -196,6 +196,9 @@ class HomePage extends StatelessWidget {
   final WidgetBuilder? notificationsBar;
 
   static const weekdays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
+
+  /// Найбільша ширина вмісту головної сторінки.
+  static const maxContentWidth = 820.0;
   static const dateMonths = [
     'січня',
     'лютого',
@@ -236,12 +239,18 @@ class HomePage extends StatelessWidget {
     };
     return LayoutBuilder(
       builder: (c, constraints) {
-        final scale = (constraints.maxWidth / 390).clamp(.75, 1.15);
+        // На широкому екрані (браузер на ноутбуці) вміст стоїть колонкою
+        // посередині й не розтягується на все вікно. Телефон вужчий за цю
+        // межу, тож на ньому все як раніше. Колонку обмежують відступи,
+        // а не ширина списку, щоб прокручування працювало по всьому вікну.
+        final width = min(constraints.maxWidth, HomePage.maxContentWidth);
+        final side = (constraints.maxWidth - width) / 2;
+        final scale = (width / 390).clamp(.75, 1.15);
         return ListView(
           padding: EdgeInsets.fromLTRB(
-            20 * scale,
+            20 * scale + side,
             10 * scale,
-            20 * scale,
+            20 * scale + side,
             14 * scale,
           ),
           children: [
@@ -301,7 +310,12 @@ class HomePage extends StatelessWidget {
               ),
             ),
             if (current != null)
-              _HomeReadingCard(book: current, scale: scale)
+              _HomeReadingCard(
+                book: current,
+                scale: scale,
+                // На широкому екрані лисичка більша, щоб не губитися.
+                fox: side > 0 ? 1.8 : 1,
+              )
             else ...[
               SizedBox(height: 14 * scale),
               Panel(
@@ -455,10 +469,17 @@ class HomePage extends StatelessWidget {
 }
 
 class _HomeReadingCard extends StatelessWidget {
-  const _HomeReadingCard({required this.book, required this.scale});
+  const _HomeReadingCard({
+    required this.book,
+    required this.scale,
+    this.fox = 1,
+  });
 
   final Book book;
   final double scale;
+
+  /// У скільки разів збільшити лисичку над карткою.
+  final double fox;
 
   @override
   Widget build(BuildContext c) {
@@ -611,14 +632,16 @@ class _HomeReadingCard extends StatelessWidget {
               child: Cover(book, width: 84 * scale, height: 126 * scale),
             ),
           ),
+          // Більша лисичка піднімається вище, а її низ, як і раніше,
+          // трохи заходить на край картки.
           Positioned(
             right: 46 * scale,
-            top: -45 * scale,
+            top: -(45 + 51 * (fox - 1)) * scale,
             child: IgnorePointer(
               child: Image.asset(
                 'assets/images/fox.png',
-                width: 51 * scale,
-                height: 51 * scale,
+                width: 51 * fox * scale,
+                height: 51 * fox * scale,
                 excludeFromSemantics: true,
               ),
             ),
