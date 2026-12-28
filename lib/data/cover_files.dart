@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -10,7 +11,12 @@ import 'cover_transport.dart';
 // Зображення лежать окремо від JSON бібліотеки у власній папці застосунку.
 // У Book.cover зберігається лише local:ім'я.png, а не тимчасовий шлях галереї.
 class CoverFiles {
-  CoverFiles({Directory? directory}) : _givenDirectory = directory;
+  CoverFiles({Directory? directory, this.inMemory = kIsWeb})
+    : _givenDirectory = directory;
+
+  /// true у браузері: диска немає, тож обкладинки живуть лише в пам'яті.
+  /// Окремий параметр, щоб цю поведінку можна було перевірити тестом.
+  final bool inMemory;
   final Directory? _givenDirectory;
   Future<void> Function(String ref, File target)? fetchMissing;
 
@@ -107,7 +113,7 @@ class CoverFiles {
           data.lengthInBytes,
         );
         final name = '${DateTime.now().microsecondsSinceEpoch}.png';
-        if (kIsWeb) {
+        if (inMemory) {
           _unsaved['local:$name'] = png;
           return 'local:$name';
         }
@@ -125,7 +131,7 @@ class CoverFiles {
   /// Вміст обкладинки для вивантаження в хмару: у браузері з пам'яті,
   /// на телефоні з файлу.
   Future<Uint8List> readForUpload(String ref) async {
-    if (!kIsWeb) return (await resolve(ref)).readAsBytes();
+    if (!inMemory) return (await resolve(ref)).readAsBytes();
     final bytes = _unsaved[ref];
     if (bytes == null) {
       throw const FormatException('Обкладинку не знайдено в пам\'яті.');
@@ -140,12 +146,28 @@ class CoverFiles {
   }
 
   Future<Map<String, String>> backup(Iterable<String> values) async {
+    if (inMemory) return _backupFromMemory(values.where(isLocal).toSet());
     final paths = <String, String>{};
     for (final value in values.where(isLocal).toSet()) {
       paths[value] = (await resolve(value)).path;
     }
     if (paths.isEmpty) return {};
     return compute(encodeCoverFiles, paths);
+  }
+
+  /// Копія у браузері: обкладинки беремо з пам'яті або хмари, по кілька
+  /// одночасно, щоб велика бібліотека не відкрила сотні запитів одразу.
+  Future<Map<String, String>> _backupFromMemory(Set<String> refs) async {
+    final result = <String, String>{};
+    final all = refs.toList();
+    for (var start = 0; start < all.length; start += 6) {
+      final part = all.sublist(start, min(start + 6, all.length));
+      final images = await Future.wait(part.map(bytes));
+      for (var i = 0; i < part.length; i++) {
+        result[part[i]] = base64Encode(images[i]);
+      }
+    }
+    return result;
   }
 
   Future<Map<String, String>> restore(
@@ -155,7 +177,7 @@ class CoverFiles {
     final images = encoded is Map ? encoded : <String, dynamic>{};
     final selected = <String, String>{};
     for (final value in values.where(isLocal).toSet()) {
-      await resolve(value, fetch: false);
+      if (!inMemory) await resolve(value, fetch: false);
       if (images[value] is! String) {
         throw const FormatException(
           'У резервній копії відсутня власна обкладинка',
@@ -164,6 +186,16 @@ class CoverFiles {
       selected[value] = images[value] as String;
     }
     if (selected.isEmpty) return {};
+    if (inMemory) {
+      // Спершу перевіряємо всі картинки, тоді запам'ятовуємо: пошкоджена
+      // копія не має змінити нічого. У хмару їх відправить збереження.
+      final decoded = {
+        for (final item in selected.entries)
+          item.key: decodeCover(item.key, item.value),
+      };
+      _unsaved.addAll(decoded);
+      return {for (final ref in decoded.keys) ref: ref};
+    }
     return compute(restoreCoverFiles, {
       'directory': (await directory).path,
       'images': selected,
