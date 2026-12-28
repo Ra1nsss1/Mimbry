@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -302,32 +303,34 @@ class _AddBookPageState extends State<AddBookPage> {
                 onTap: () => openBookPage(c, book.id),
               ),
             const SizedBox(height: 20),
-            Material(
-              color: p.primaryContainer,
-              borderRadius: BorderRadius.circular(21),
-              child: ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(21),
+            // У браузері сканера немає: ISBN можна ввести в поле пошуку.
+            if (!kIsWeb)
+              Material(
+                color: p.primaryContainer,
+                borderRadius: BorderRadius.circular(21),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(21),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 7,
+                  ),
+                  leading: CircleAvatar(
+                    backgroundColor: p.surface,
+                    foregroundColor: p.primary,
+                    child: const Icon(Icons.qr_code_scanner),
+                  ),
+                  title: const Text(
+                    'сканувати штрихкод',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: const Text('камера знайде книгу за ISBN'),
+                  trailing: Icon(Icons.chevron_right, color: p.primary),
+                  onTap: () =>
+                      openPage(c, ScannerPage(wishlist: widget.wishlist)),
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 7,
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: p.surface,
-                  foregroundColor: p.primary,
-                  child: const Icon(Icons.qr_code_scanner),
-                ),
-                title: const Text(
-                  'сканувати штрихкод',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-                subtitle: const Text('камера знайде книгу за ISBN'),
-                trailing: Icon(Icons.chevron_right, color: p.primary),
-                onTap: () =>
-                    openPage(c, ScannerPage(wishlist: widget.wishlist)),
               ),
-            ),
             const SizedBox(height: 12),
             TextButton(
               onPressed: () => openPage(
