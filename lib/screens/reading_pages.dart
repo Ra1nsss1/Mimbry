@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/library.dart';
 import '../data/transfer.dart';
 import '../data/book_genres.dart';
+import '../widgets/centered_form.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
 import 'library_pages.dart';
@@ -498,6 +499,7 @@ class ReadingCalendar extends StatelessWidget {
               if (monthSummary) {
                 final book = finishedByDay[key];
                 final p = colors(c);
+                final wide = CenteredForm.isWide(c);
                 return InkWell(
                   onTap: onDay == null ? null : () => onDay!(date),
                   borderRadius: BorderRadius.circular(6),
@@ -512,18 +514,28 @@ class ReadingCalendar extends StatelessWidget {
                               Flexible(
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
-                                  child: Cover(book),
+                                  // На широкому екрані дата з'являється
+                                  // підказкою, коли навести мишку.
+                                  child: wide
+                                      ? Tooltip(
+                                          message:
+                                              '$day ${_StreakPageState.monthDates[month.month - 1]}',
+                                          child: Cover(book),
+                                        )
+                                      : Cover(book),
                                 ),
                               ),
-                              const SizedBox(width: 2),
-                              Text(
-                                '$day',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: p.onSurfaceVariant,
+                              if (!wide) ...[
+                                const SizedBox(width: 2),
+                                Text(
+                                  '$day',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: p.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         )
