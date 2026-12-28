@@ -3,6 +3,7 @@ import '../models/library.dart';
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -23,15 +24,21 @@ Future<void> exportLibrary(BuildContext c, {bool backup = false}) async {
   final store = LibraryScope.of(c);
   try {
     final content = backup ? await store.backupWithCovers() : store.exportCsv();
+    final name = backup ? 'mimbry-backup.json' : 'mimbry-books.csv';
+    final type = backup ? 'application/json' : 'text/csv';
+    if (kIsWeb) {
+      // У браузері файл одразу потрапляє в папку «Завантаження».
+      await FilePicker.saveFile(
+        fileName: name,
+        bytes: utf8.encode(content),
+        mimeType: type,
+      );
+      return;
+    }
     await SharePlus.instance.share(
       ShareParams(
-        files: [
-          XFile.fromData(
-            utf8.encode(content),
-            mimeType: backup ? 'application/json' : 'text/csv',
-          ),
-        ],
-        fileNameOverrides: [backup ? 'mimbry-backup.json' : 'mimbry-books.csv'],
+        files: [XFile.fromData(utf8.encode(content), mimeType: type)],
+        fileNameOverrides: [name],
         subject: 'Моя бібліотека mimbry',
       ),
     );
