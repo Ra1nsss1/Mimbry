@@ -66,6 +66,33 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+  testWidgets('On a laptop spines are larger and have room between them', (
+    tester,
+  ) async {
+    await loadFonts(tester);
+    tester.view.physicalSize = const Size(1900, 950);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = LibraryStore()
+      ..data = LibraryData(
+        onboarded: true,
+        goalYear: 2026,
+        books: [
+          for (var i = 0; i < 8; i++) Book(id: 'wide-$i', title: 'Книга $i'),
+        ],
+      );
+    await tester.pumpWidget(MyApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('полиці'));
+    await tester.pumpAndSettle();
+    Rect spine(int i) =>
+        tester.getRect(find.byKey(ValueKey('shelf-spine-wide-$i')));
+    expect(spine(0).width, greaterThan(40));
+    expect(spine(1).left - spine(0).right, greaterThan(20));
+    // Полиця стоїть посередині вікна.
+    expect((spine(0).left + spine(7).right) / 2, closeTo(950, 1));
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'Fox asset has a transparent background and renders on a dark shelf',
     (tester) async {

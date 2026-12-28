@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/library.dart';
 import '../data/book_genres.dart';
+import '../widgets/centered_form.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
 import 'library_pages.dart';
@@ -1209,18 +1210,28 @@ class _ShelvesPageState extends State<ShelvesPage> {
                 padding: const EdgeInsets.fromLTRB(14, 17, 14, 44),
                 child: books.isEmpty
                     ? const EmptyState('На цій полиці ще немає книг.')
-                    : Column(
-                        children: [
-                          for (
-                            var offset = firstBook;
-                            offset < lastBook;
-                            offset += 8
-                          )
-                            _ShelfBoard(
-                              books: books.skip(offset).take(8).toList(),
-                              index: offset ~/ 8,
-                            ),
-                        ],
+                    : Center(
+                        // Телефон вужчий за цю межу, тож там полиця, як
+                        // і раніше, на всю ширину.
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: HomePage.maxContentWidth,
+                          ),
+                          child: Column(
+                            children: [
+                              for (
+                                var offset = firstBook;
+                                offset < lastBook;
+                                offset += 8
+                              )
+                                _ShelfBoard(
+                                  books: books.skip(offset).take(8).toList(),
+                                  index: offset ~/ 8,
+                                  scale: CenteredForm.isWide(c) ? 1.4 : 1,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
               ),
             ),
@@ -1231,10 +1242,17 @@ class _ShelvesPageState extends State<ShelvesPage> {
 }
 
 class _ShelfBoard extends StatelessWidget {
-  const _ShelfBoard({required this.books, required this.index});
+  const _ShelfBoard({
+    required this.books,
+    required this.index,
+    required this.scale,
+  });
 
   final List<Book> books;
   final int index;
+
+  /// У скільки разів більші книги на широкому екрані; на телефоні 1.
+  final double scale;
 
   @override
   Widget build(BuildContext c) {
@@ -1245,10 +1263,10 @@ class _ShelfBoard extends StatelessWidget {
     return Column(
       children: [
         SizedBox(
-          height: 140,
+          height: 140 * scale,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: _SpineShelfRow(books: books, index: index),
+            child: _SpineShelfRow(books: books, index: index, scale: scale),
           ),
         ),
         Container(
@@ -1599,30 +1617,51 @@ class _LibraryPageState extends State<LibraryPage> {
 
 // Корінці мають вузькі місця на полиці. Вільний простір не розтягує книгу.
 class _SpineShelfRow extends StatelessWidget {
-  const _SpineShelfRow({required this.books, required this.index});
+  const _SpineShelfRow({
+    required this.books,
+    required this.index,
+    required this.scale,
+  });
 
   final List<Book> books;
   final int index;
+  final double scale;
 
   @override
   Widget build(BuildContext c) => LayoutBuilder(
     builder: (c, constraints) {
-      final slotWidth = min(32.0, constraints.maxWidth / 9.4);
+      final slotWidth = min(32.0 * scale, constraints.maxWidth / 9.4);
       final decorationWidth = min(
-        64.0,
+        64.0 * scale,
         constraints.maxWidth - books.length * slotWidth,
       );
+      // На широкому екрані вільне місце ділиться на проміжки між предметами.
+      // Рахуємо їх для повної полиці (8 книг і прикраса), щоб неповна
+      // полиця мала такі самі проміжки. На телефоні проміжків немає.
+      final gap = scale == 1
+          ? 0.0
+          : max(0.0, (constraints.maxWidth - 8 * slotWidth - 64 * scale) / 8);
+      final decorationHeight = index % 3 == 2 ? 100.0 : 72.0;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: gap,
         children: [
           for (var i = 0; i <= books.length; i++) ...[
             if (i == min(books.length, index.isEven ? 5 : 4) &&
                 decorationWidth >= 28)
               SizedBox(
                 width: decorationWidth,
-                height: index % 3 == 2 ? 100 : 72,
-                child: _ShelfDecoration(
-                  index: index == 0 && books.length <= 4 ? 2 : index,
+                height: decorationHeight * scale,
+                // Прикраса збільшується разом із книгами.
+                child: FittedBox(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    width: decorationWidth / scale,
+                    height: decorationHeight,
+                    child: _ShelfDecoration(
+                      index: index == 0 && books.length <= 4 ? 2 : index,
+                    ),
+                  ),
                 ),
               ),
             if (i < books.length)
@@ -1636,7 +1675,8 @@ class _SpineShelfRow extends StatelessWidget {
                     alignment: Alignment.bottomCenter,
                     child: _ShelfSpine(
                       book: books[i],
-                      height: 98 + ((i * 7 + index * 3) % 6) * 7.0,
+                      height: (98 + ((i * 7 + index * 3) % 6) * 7.0) * scale,
+                      fontSize: 10 * scale,
                       variant: i + index * 3,
                     ),
                   ),
@@ -1653,11 +1693,12 @@ class _ShelfSpine extends StatelessWidget {
   const _ShelfSpine({
     required this.book,
     required this.height,
+    required this.fontSize,
     required this.variant,
   });
 
   final Book book;
-  final double height;
+  final double height, fontSize;
   final int variant;
 
   static const colorsBySpine = [
@@ -1730,7 +1771,7 @@ class _ShelfSpine extends StatelessWidget {
                           color: shade == gold
                               ? const Color(0xFF2A1620)
                               : const Color(0xFFFFF1E0),
-                          fontSize: 10,
+                          fontSize: fontSize,
                         ),
                       ),
                     ),
