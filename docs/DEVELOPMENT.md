@@ -48,6 +48,35 @@ flutter run --debug -d DEVICE_ID --dart-define-from-file=supabase.local.json
 flutter run --release -d DEVICE_ID --dart-define-from-file=supabase.local.json
 ```
 
+## Запуск у браузері
+
+Веб-версія використовує той самий код і ті самі акаунти.
+
+```powershell
+flutter run -d edge --web-port=5000 --dart-define-from-file=supabase.local.json
+```
+
+Замість `edge` можна вказати `chrome`. Щоб відкрити сайт у своєму браузері
+за адресою `http://localhost:5000`, запусти його як сервер:
+
+```powershell
+flutter run -d web-server --web-port=5000 --dart-define-from-file=supabase.local.json
+```
+
+Готовий сайт для хостингу з'явиться в `build/web`:
+
+```powershell
+flutter build web --dart-define-from-file=supabase.local.json
+```
+
+Відмінності від телефона:
+
+- обкладинки завантажуються з хмари в пам'ять, а не на диск;
+- сканера штрихкодів немає, ISBN вводиться в поле пошуку;
+- експорт CSV і JSON зберігає файл у папку завантажень;
+- частина книжкових каталогів недоступна через обмеження браузера (CORS);
+- на широкому екрані форми, головна й полиці мають окрему розкладку.
+
 ## Перевірки
 
 ```powershell
