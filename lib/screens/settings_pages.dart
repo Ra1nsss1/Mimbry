@@ -1179,7 +1179,7 @@ class WishlistPage extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: bottomBar == null,
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 80),
           children: [
             Row(
