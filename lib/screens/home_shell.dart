@@ -14,6 +14,7 @@ import '../widgets/side_menu.dart';
 import '../data/friends.dart';
 import 'friends_page.dart';
 import '../widgets/wide_sliver.dart';
+import '../widgets/wide_home.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -321,6 +322,213 @@ class HomePage extends StatelessWidget {
         final width = min(constraints.maxWidth, HomePage.maxContentWidth);
         final side = (constraints.maxWidth - width) / 2;
         final scale = (width / 390).clamp(.75, 1.15);
+        // Блоки сторінки. Вони однакові скрізь, а розкладка різна: на
+        // телефоні стовпчиком, на широкому екрані у дві колонки.
+        final dateButton = TextButton(
+          key: const ValueKey('home-notifications'),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            foregroundColor: palette.onSurfaceVariant,
+            textStyle: TextStyle(
+              fontFamily: 'Nunito',
+              fontSize: 12 * scale,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          onPressed: () =>
+              openPage(c, NotificationsPage(bottomBar: notificationsBar)),
+          child: Tooltip(
+            message: 'Сповіщення',
+            child: Text(
+              '${weekdays[now.weekday - 1]} · ${now.day} ${dateMonths[now.month - 1]}',
+              style: const TextStyle(fontFamily: 'Nunito'),
+            ),
+          ),
+        );
+        final subtitle = Text(
+          current == null
+              ? 'Тут у кожної книжки своє місце.'
+              : 'Ти зупинився на ${current.page} сторінці.',
+          style: TextStyle(
+            fontSize: 14 * scale,
+            color: palette.onSurfaceVariant,
+          ),
+        );
+        final emptyReading = Panel(
+          child: EmptyState(
+            'Обери книгу — і почнемо читати.',
+            action: Column(
+              children: [
+                if (store.owned.isNotEmpty)
+                  FilledButton(
+                    onPressed: () async {
+                      final book = await openPage<Book>(
+                        c,
+                        const LibraryPage(selectForReading: true),
+                      );
+                      if (!c.mounted || book == null) return;
+                      final currentBook = store.book(book.id);
+                      if (currentBook == null || currentBook.wishlist) {
+                        return;
+                      }
+                      if (currentBook.page >= currentBook.pages) {
+                        await openPage(c, BookEditor(book: currentBook));
+                        return;
+                      }
+                      await store.changeStatus(
+                        currentBook,
+                        ReadingStatus.reading,
+                      );
+                    },
+                    child: const Text('обрати з бібліотеки'),
+                  ),
+                TextButton(
+                  onPressed: () => openPage(c, const AddBookPage()),
+                  child: const Text('додати книгу'),
+                ),
+              ],
+            ),
+          ),
+        );
+        Widget streak(double scale) => InkWell(
+          onTap: () => openPage(c, const StreakPage()),
+          borderRadius: BorderRadius.circular(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: heading(
+                      c,
+                      '${store.streak} днів поспіль',
+                      size: 18 * scale,
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.primaryContainer,
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 14 * scale,
+                        vertical: 6 * scale,
+                      ),
+                      child: Text(
+                        '${store.freezeLeft} дні відпочинку',
+                        style: TextStyle(
+                          fontSize: 11 * scale,
+                          fontWeight: FontWeight.w800,
+                          color: palette.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              muted(c, 'штампи за останній тиждень'),
+              SizedBox(height: 7 * scale),
+              Row(
+                children: [
+                  for (var i = 6; i >= 0; i--)
+                    Expanded(
+                      child: _HomeStamp(
+                        date: DateTime(now.year, now.month, now.day - i),
+                        today: i == 0,
+                        read: read,
+                        frozen: frozen,
+                        scale: scale,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+        List<Widget> queueBlock(double scale) => [
+          Row(
+            children: [
+              Expanded(child: heading(c, 'далі в черзі', size: 18 * scale)),
+              TextButton(
+                onPressed: () => openPage(
+                  c,
+                  LibraryPage(
+                    initialStatus: ReadingStatus.want,
+                    bookBottomBar: BookNavigation.of(c),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(queue.length > 5 ? 'ще ${queue.length - 5}' : 'усі'),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward, size: 14),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (queue.isEmpty)
+            const EmptyState('Черга вільна. Яку історію обереш наступною?')
+          else
+            SizedBox(
+              height: 90 * scale,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: queue.length,
+                separatorBuilder: (_, _) => SizedBox(width: 10 * scale),
+                itemBuilder: (c, i) => InkWell(
+                  onTap: () => openBookPage(c, queue[i].id),
+                  child: Cover(queue[i], width: 60 * scale, height: 90 * scale),
+                ),
+              ),
+            ),
+        ];
+        if (CenteredForm.isWide(c) &&
+            constraints.maxWidth >= WideHome.minWidth) {
+          final left = (WideHome.leftWidth(constraints.maxWidth) / 390).clamp(
+            .75,
+            1.15,
+          );
+          final right = (WideHome.rightWidth(constraints.maxWidth) / 390).clamp(
+            .75,
+            1.05,
+          );
+          return WideHome(
+            header: [
+              Row(
+                children: [
+                  Expanded(child: heading(c, greeting, size: 40)),
+                  dateButton,
+                ],
+              ),
+              subtitle,
+              const SizedBox(height: 14),
+            ],
+            left: [
+              if (current != null)
+                _HomeReadingCard(book: current, scale: left, fox: 1.8)
+              else
+                emptyReading,
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: queueBlock(left),
+                ),
+              ),
+            ],
+            right: [
+              Panel(child: streak(right)),
+              _HomeGoal(
+                done: done,
+                target: store.data.goal,
+                year: store.data.goalYear,
+                scale: right,
+              ),
+            ],
+          );
+        }
         return ListView(
           padding: EdgeInsets.fromLTRB(
             20 * scale + side,
@@ -353,42 +561,12 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
                 ],
-                TextButton(
-                  key: const ValueKey('home-notifications'),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    foregroundColor: palette.onSurfaceVariant,
-                    textStyle: TextStyle(
-                      fontFamily: 'Nunito',
-                      fontSize: 12 * scale,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  onPressed: () => openPage(
-                    c,
-                    NotificationsPage(bottomBar: notificationsBar),
-                  ),
-                  child: Tooltip(
-                    message: 'Сповіщення',
-                    child: Text(
-                      '${weekdays[now.weekday - 1]} · ${now.day} ${dateMonths[now.month - 1]}',
-                      style: const TextStyle(fontFamily: 'Nunito'),
-                    ),
-                  ),
-                ),
+                dateButton,
               ],
             ),
             SizedBox(height: 2 * scale),
             heading(c, greeting, size: 35 * scale),
-            Text(
-              current == null
-                  ? 'Тут у кожної книжки своє місце.'
-                  : 'Ти зупинився на ${current.page} сторінці.',
-              style: TextStyle(
-                fontSize: 14 * scale,
-                color: palette.onSurfaceVariant,
-              ),
-            ),
+            subtitle,
             if (current != null)
               _HomeReadingCard(
                 book: current,
@@ -398,100 +576,10 @@ class HomePage extends StatelessWidget {
               )
             else ...[
               SizedBox(height: 14 * scale),
-              Panel(
-                child: EmptyState(
-                  'Обери книгу — і почнемо читати.',
-                  action: Column(
-                    children: [
-                      if (store.owned.isNotEmpty)
-                        FilledButton(
-                          onPressed: () async {
-                            final book = await openPage<Book>(
-                              c,
-                              const LibraryPage(selectForReading: true),
-                            );
-                            if (!c.mounted || book == null) return;
-                            final currentBook = store.book(book.id);
-                            if (currentBook == null || currentBook.wishlist) {
-                              return;
-                            }
-                            if (currentBook.page >= currentBook.pages) {
-                              await openPage(c, BookEditor(book: currentBook));
-                              return;
-                            }
-                            await store.changeStatus(
-                              currentBook,
-                              ReadingStatus.reading,
-                            );
-                          },
-                          child: const Text('обрати з бібліотеки'),
-                        ),
-                      TextButton(
-                        onPressed: () => openPage(c, const AddBookPage()),
-                        child: const Text('додати книгу'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              emptyReading,
             ],
             SizedBox(height: 14 * scale),
-            InkWell(
-              onTap: () => openPage(c, const StreakPage()),
-              borderRadius: BorderRadius.circular(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: heading(
-                          c,
-                          '${store.streak} днів поспіль',
-                          size: 18 * scale,
-                        ),
-                      ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: palette.primaryContainer,
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 14 * scale,
-                            vertical: 6 * scale,
-                          ),
-                          child: Text(
-                            '${store.freezeLeft} дні відпочинку',
-                            style: TextStyle(
-                              fontSize: 11 * scale,
-                              fontWeight: FontWeight.w800,
-                              color: palette.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  muted(c, 'штампи за останній тиждень'),
-                  SizedBox(height: 7 * scale),
-                  Row(
-                    children: [
-                      for (var i = 6; i >= 0; i--)
-                        Expanded(
-                          child: _HomeStamp(
-                            date: DateTime(now.year, now.month, now.day - i),
-                            today: i == 0,
-                            read: read,
-                            frozen: frozen,
-                            scale: scale,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            streak(scale),
             SizedBox(height: 13 * scale),
             _HomeGoal(
               done: done,
@@ -500,47 +588,7 @@ class HomePage extends StatelessWidget {
               scale: scale,
             ),
             SizedBox(height: 10 * scale),
-            Row(
-              children: [
-                Expanded(child: heading(c, 'далі в черзі', size: 18 * scale)),
-                TextButton(
-                  onPressed: () => openPage(
-                    c,
-                    LibraryPage(
-                      initialStatus: ReadingStatus.want,
-                      bookBottomBar: BookNavigation.of(c),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(queue.length > 5 ? 'ще ${queue.length - 5}' : 'усі'),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.arrow_forward, size: 14),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (queue.isEmpty)
-              const EmptyState('Черга вільна. Яку історію обереш наступною?')
-            else
-              SizedBox(
-                height: 90 * scale,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: queue.length,
-                  separatorBuilder: (_, _) => SizedBox(width: 10 * scale),
-                  itemBuilder: (c, i) => InkWell(
-                    onTap: () => openBookPage(c, queue[i].id),
-                    child: Cover(
-                      queue[i],
-                      width: 60 * scale,
-                      height: 90 * scale,
-                    ),
-                  ),
-                ),
-              ),
+            ...queueBlock(scale),
           ],
         );
       },

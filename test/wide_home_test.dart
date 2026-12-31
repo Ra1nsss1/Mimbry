@@ -4,7 +4,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:mimbry/main.dart';
 import 'package:mimbry/data/library_store.dart';
-import 'package:mimbry/screens/home_shell.dart';
+import 'package:mimbry/widgets/wide_home.dart';
 
 import 'widget_test.dart' show loadFonts;
 
@@ -35,12 +35,19 @@ void main() {
     ),
   );
 
-  testWidgets('On a laptop the home page is a centred column', (tester) async {
+  testWidgets('On a laptop the home page has two columns', (tester) async {
     await showHome(tester, const Size(1900, 950));
-    final label = tester.getRect(find.text('ЗАРАЗ ЧИТАЮ'));
-    // Вміст не ширший за maxContentWidth і стоїть посередині вікна.
-    expect(label.left, greaterThan((1900 - HomePage.maxContentWidth) / 2));
+    final reading = tester.getRect(find.text('ЗАРАЗ ЧИТАЮ'));
+    final stamps = tester.getRect(find.text('штампи за останній тиждень'));
+    // Штампи праворуч від книги, а вміст не ширший за межу.
+    expect(stamps.left, greaterThan(reading.right));
+    expect(stamps.right - reading.left, lessThan(WideHome.maxWidth));
     expect(fox(tester).width, closeTo(51 * 1.15 * 1.8, .1));
+  });
+
+  testWidgets('A narrow window keeps one column', (tester) async {
+    await showHome(tester, const Size(900, 800));
+    expect(find.byType(WideHome), findsNothing);
   });
 
   testWidgets('On a phone the fox keeps its size', (tester) async {
