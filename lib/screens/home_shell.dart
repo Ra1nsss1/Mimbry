@@ -1284,13 +1284,15 @@ class _ShelvesPageState extends State<ShelvesPage> {
           ),
         ),
         if (mode == 'обкладинки')
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: books.isEmpty
-                ? const SliverToBoxAdapter(
-                    child: EmptyState('На цій полиці ще немає книг.'),
-                  )
-                : BookGrid(books: books),
+          WideSliver(
+            sliver: SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: books.isEmpty
+                  ? const SliverToBoxAdapter(
+                      child: EmptyState('На цій полиці ще немає книг.'),
+                    )
+                  : BookGrid(books: books),
+            ),
           )
         else
           SliverToBoxAdapter(
@@ -1419,7 +1421,11 @@ class BookGrid extends StatelessWidget {
   );
 
   SliverGridDelegate _gridDelegate(BuildContext c, double width) {
-    final columns = width > 560 ? 4 : 3;
+    final columns = CenteredForm.isWide(c) && width > 760
+        ? 5
+        : width > 560
+        ? 4
+        : 3;
     const gap = 19.0;
     final coverWidth = (width - (columns - 1) * gap) / columns;
     return SliverGridDelegateWithFixedCrossAxisCount(
