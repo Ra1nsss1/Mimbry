@@ -3157,7 +3157,7 @@ class _SeriesListState extends State<SeriesList> {
       side: BorderSide(color: p.outline),
     );
 
-    return ListView(
+    return WideListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
       children: [
         Row(
