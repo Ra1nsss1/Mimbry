@@ -1090,45 +1090,50 @@ class _ShelvesPageState extends State<ShelvesPage> {
                     borderRadius: BorderRadius.circular(30),
                     border: Border.all(color: p.outline),
                   ),
-                  child: Row(
-                    children: [
-                      for (final value in modes)
-                        Expanded(
-                          child: Semantics(
-                            selected: mode == value,
-                            button: true,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
-                              onTap: () => setState(() => mode = value),
-                              child: Ink(
-                                height: 30,
-                                decoration: BoxDecoration(
-                                  color: mode == value
-                                      ? active
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(24),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    value,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: mode == value
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                      color: mode == value
-                                          ? p.onPrimary
-                                          : p.onSurfaceVariant,
+                  // Material малює підсвітку вкладки поверх світлого тла:
+                  // без нього вона ховалася під ним.
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Row(
+                      children: [
+                        for (final value in modes)
+                          Expanded(
+                            child: Semantics(
+                              selected: mode == value,
+                              button: true,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(24),
+                                onTap: () => setState(() => mode = value),
+                                child: Ink(
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: mode == value
+                                        ? active
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      value,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: mode == value
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                        color: mode == value
+                                            ? p.onPrimary
+                                            : p.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 7),
