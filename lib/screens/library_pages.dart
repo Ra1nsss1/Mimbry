@@ -16,6 +16,7 @@ import '../widgets/review_panel.dart';
 import 'reading_pages.dart';
 import 'isbn_lookup_page.dart';
 import '../widgets/wide_column.dart';
+import '../widgets/wide_layout.dart';
 
 class AddBookPage extends StatefulWidget {
   const AddBookPage({
@@ -181,7 +182,7 @@ class _AddBookPageState extends State<AddBookPage> {
       bottomNavigationBar: widget.bottomBar?.call(c),
       body: SafeArea(
         bottom: widget.bottomBar == null,
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
@@ -1275,7 +1276,7 @@ class _BookEditorState extends State<BookEditor> {
     body: SafeArea(
       child: Form(
         key: form,
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.all(20),
           children: [
             if (widget.suggestion != null) ...[
