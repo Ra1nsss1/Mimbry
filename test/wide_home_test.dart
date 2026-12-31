@@ -12,6 +12,7 @@ import 'package:mimbry/widgets/pages_chart.dart';
 import 'package:mimbry/widgets/book_picker_card.dart';
 import 'package:mimbry/widgets/recent_books_card.dart';
 import 'package:mimbry/widgets/quote_card.dart';
+import 'package:mimbry/widgets/genres_card.dart';
 
 void main() {
   setUp(
@@ -62,6 +63,7 @@ void main() {
     expect(find.byType(BookPickerCard), findsOneWidget);
     expect(find.byType(RecentBooksCard), findsOneWidget);
     expect(find.byType(QuoteCard), findsOneWidget);
+    expect(find.byType(GenresCard), findsOneWidget);
     expect(fox(tester).width, closeTo(51 * 1.3 * 1.8, .1));
   });
 

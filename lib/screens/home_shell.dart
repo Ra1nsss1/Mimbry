@@ -21,6 +21,7 @@ import '../widgets/book_picker_card.dart';
 import '../data/home_cards.dart';
 import '../widgets/recent_books_card.dart';
 import '../widgets/quote_card.dart';
+import '../widgets/genres_card.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -504,6 +505,11 @@ class HomePage extends StatelessWidget {
             bookTitle: store.book(quote?.bookId ?? '')?.title ?? '',
             onOpen: () => openPage(c, const EntriesPage()),
           );
+          final genres = GenresCard(
+            books: store.owned.where(
+              (book) => book.status == ReadingStatus.finished,
+            ),
+          );
           final picker = BookPickerCard(
             books: queue,
             onOpen: (book) => openBookPage(c, book.id),
@@ -547,9 +553,9 @@ class HomePage extends StatelessWidget {
                   scale: right,
                 ),
                 PagesChart(pagesByDay(store.data.sessions, now)),
-                if (!three) quoteCard,
+                if (!three) ...[quoteCard, genres],
               ],
-              if (three) [quoteCard, picker],
+              if (three) [quoteCard, picker, genres],
             ],
           );
         }
