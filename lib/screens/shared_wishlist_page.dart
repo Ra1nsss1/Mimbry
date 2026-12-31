@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/wishlist_sharing.dart';
 import '../widgets/common.dart';
+import '../widgets/wide_layout.dart';
 
 class SharedWishlistPage extends StatefulWidget {
   const SharedWishlistPage({
@@ -70,7 +71,7 @@ class _SharedWishlistPageState extends State<SharedWishlistPage> {
             );
           }
           final list = snapshot.data!;
-          return ListView(
+          return WideListView(
             padding: const EdgeInsets.all(20),
             children: [
               heading(c, 'Вішліст · ${list.name}', size: 27),
