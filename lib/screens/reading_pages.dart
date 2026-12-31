@@ -9,6 +9,7 @@ import '../widgets/centered_form.dart';
 import '../widgets/common.dart';
 import '../widgets/library_scope.dart';
 import 'library_pages.dart';
+import '../widgets/wide_layout.dart';
 
 class LogReadingPage extends StatefulWidget {
   const LogReadingPage(this.bookId, {super.key});
@@ -145,7 +146,7 @@ class _LogReadingPageState extends State<LogReadingPage> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
