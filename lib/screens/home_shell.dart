@@ -20,6 +20,7 @@ import '../widgets/pages_chart.dart';
 import '../widgets/book_picker_card.dart';
 import '../data/home_cards.dart';
 import '../widgets/recent_books_card.dart';
+import '../widgets/quote_card.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -497,6 +498,12 @@ class HomePage extends StatelessWidget {
           final right = (widths[1] / 390).clamp(.75, 1.15);
           // На великому моніторі додаткові картки стоять третьою
           // колонкою, а на ноутбуці доповнюють перші дві.
+          final quote = quoteOfDay(store.data.entries, now);
+          final quoteCard = QuoteCard(
+            quote: quote,
+            bookTitle: store.book(quote?.bookId ?? '')?.title ?? '',
+            onOpen: () => openPage(c, const EntriesPage()),
+          );
           final picker = BookPickerCard(
             books: queue,
             onOpen: (book) => openBookPage(c, book.id),
@@ -540,8 +547,9 @@ class HomePage extends StatelessWidget {
                   scale: right,
                 ),
                 PagesChart(pagesByDay(store.data.sessions, now)),
+                if (!three) quoteCard,
               ],
-              if (three) [picker],
+              if (three) [quoteCard, picker],
             ],
           );
         }
