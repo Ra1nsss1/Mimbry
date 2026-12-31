@@ -24,6 +24,7 @@ import '../widgets/quote_card.dart';
 import '../widgets/genres_card.dart';
 import '../data/cover_finder.dart';
 import 'cover_search_page.dart';
+import '../widgets/bookcase.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -1204,6 +1205,7 @@ class _ShelvesPageState extends State<ShelvesPage> {
         p.brightness == Brightness.light &&
         p.primary == const Color(0xFF8E2F4F);
     final active = blossom ? const Color(0xFF4A2437) : p.primary;
+    final wide = CenteredForm.isWide(c);
     // Слівери будують лише ті обкладинки, що видно на екрані.
     return CustomScrollView(
       slivers: [
@@ -1329,7 +1331,7 @@ class _ShelvesPageState extends State<ShelvesPage> {
                       cabinet = 0;
                     }),
                   ),
-                  if (mode == 'корінці' && books.isNotEmpty)
+                  if (mode == 'корінці' && books.isNotEmpty && !wide)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -1376,6 +1378,23 @@ class _ShelvesPageState extends State<ShelvesPage> {
                     )
                   : BookGrid(books: books),
             ),
+          )
+        else if (wide)
+          SliverToBoxAdapter(
+            child: books.isEmpty
+                ? const EmptyState('На цій полиці ще немає книг.')
+                : Bookcase(
+                    books: books,
+                    onOpen: (book) => openBookPage(c, book.id),
+                    decoration: (shelf) => FittedBox(
+                      alignment: Alignment.bottomCenter,
+                      child: SizedBox(
+                        width: 64,
+                        height: 72,
+                        child: _ShelfDecoration(index: shelf),
+                      ),
+                    ),
+                  ),
           )
         else
           SliverToBoxAdapter(

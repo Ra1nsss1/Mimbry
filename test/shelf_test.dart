@@ -13,7 +13,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'widget_test.dart' show loadFonts;
 
-import 'package:mimbry/widgets/side_menu.dart';
+import 'package:mimbry/widgets/bookcase.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -68,9 +68,7 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
-  testWidgets('On a laptop spines are larger and have room between them', (
-    tester,
-  ) async {
+  testWidgets('On a laptop books stand in a bookcase', (tester) async {
     await loadFonts(tester);
     tester.view.physicalSize = const Size(1900, 950);
     tester.view.devicePixelRatio = 1;
@@ -80,22 +78,16 @@ void main() {
         onboarded: true,
         goalYear: 2026,
         books: [
-          for (var i = 0; i < 8; i++) Book(id: 'wide-$i', title: 'Книга $i'),
+          for (var i = 0; i < 200; i++) Book(id: '$i', title: 'Книга $i'),
         ],
       );
     await tester.pumpWidget(MyApp(store: store));
     await tester.pumpAndSettle();
     await tester.tap(find.text('полиці'));
     await tester.pumpAndSettle();
-    Rect spine(int i) =>
-        tester.getRect(find.byKey(ValueKey('shelf-spine-wide-$i')));
-    expect(spine(0).width, greaterThan(40));
-    expect(spine(1).left - spine(0).right, greaterThan(20));
-    // Полиця стоїть посередині місця праворуч від меню.
-    expect(
-      (spine(0).left + spine(7).right) / 2,
-      closeTo(SideMenu.width + (1900 - SideMenu.width) / 2, 1),
-    );
+    expect(find.byType(Bookcase), findsOneWidget);
+    // Перемикач шаф один, телефонний на широкому екрані не показуємо.
+    expect(find.byTooltip('Наступна шафа'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets(
