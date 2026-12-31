@@ -10,6 +10,9 @@ import '../widgets/library_scope.dart';
 import 'library_pages.dart';
 import 'reading_pages.dart';
 import 'settings_pages.dart';
+import '../widgets/side_menu.dart';
+import '../data/friends.dart';
+import 'friends_page.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -34,6 +37,7 @@ class _HomeShellState extends State<HomeShell> {
           setState(() => index = value);
         });
     opened.add(index);
+    final wide = CenteredForm.isWide(c);
     final pages = [
       HomePage(notificationsBar: (context) => routeBar(context, 0)),
       IndexedStack(
@@ -47,48 +51,94 @@ class _HomeShellState extends State<HomeShell> {
       StatisticsPage(onBack: () => selectTab(0)),
       const ProfilePage(),
     ];
-    return Scaffold(
-      body: PopScope(
-        canPop: index != 1 || !showLibrary,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && index == 1 && showLibrary) {
-            setState(() => showLibrary = false);
-          }
-        },
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              if (store.error != null)
-                MaterialBanner(
-                  content: Text(store.error!),
-                  actions: [
-                    TextButton(
-                      onPressed: store.save,
-                      child: const Text('Повторити збереження'),
-                    ),
-                  ],
-                ),
-              Expanded(
-                child: BookNavigation(
-                  bottomBar: (context) => routeBar(context, 1),
-                  child: GoalsNavigation(
-                    bottomBar: (context) => routeBar(context, 2),
-                    child: IndexedStack(
-                      index: index,
-                      children: [
-                        for (final (i, page) in pages.indexed)
-                          opened.contains(i) ? page : const SizedBox.shrink(),
-                      ],
-                    ),
+    final body = PopScope(
+      canPop: index != 1 || !showLibrary,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && index == 1 && showLibrary) {
+          setState(() => showLibrary = false);
+        }
+      },
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            if (store.error != null)
+              MaterialBanner(
+                content: Text(store.error!),
+                actions: [
+                  TextButton(
+                    onPressed: store.save,
+                    child: const Text('Повторити збереження'),
+                  ),
+                ],
+              ),
+            Expanded(
+              child: BookNavigation(
+                bottomBar: (context) => routeBar(context, 1),
+                child: GoalsNavigation(
+                  bottomBar: (context) => routeBar(context, 2),
+                  child: IndexedStack(
+                    index: index,
+                    children: [
+                      for (final (i, page) in pages.indexed)
+                        opened.contains(i) ? page : const SizedBox.shrink(),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-      bottomNavigationBar: navigation(c, index, selectTab),
+    );
+    return Scaffold(
+      body: Row(
+        children: [
+          if (wide) sideMenu(c),
+          // Ключ зберігає відкриту вкладку, коли вікно звужують.
+          Expanded(key: const ValueKey('shell-body'), child: body),
+        ],
+      ),
+      bottomNavigationBar: wide ? null : navigation(c, index, selectTab),
+    );
+  }
+
+  /// Меню ліворуч на широкому екрані: ті самі вкладки, що й у нижній
+  /// панелі, і швидкі переходи, які на телефоні сховані у профілі.
+  Widget sideMenu(BuildContext c) {
+    final cloud = LibraryScope.of(c).cloud;
+    SideMenuItem tab(IconData icon, String label, int value) => SideMenuItem(
+      icon,
+      label,
+      () => selectTab(value),
+      selected: index == value,
+    );
+    return SideMenu(
+      tabs: [
+        tab(Icons.home_outlined, 'головна', 0),
+        tab(Icons.shelves, 'полиці', 1),
+        tab(Icons.bar_chart, 'підсумки', 2),
+        tab(Icons.person_outline, 'профіль', 3),
+      ],
+      onAdd: () => openPage(c, const AddBookPage()),
+      links: [
+        if (cloud != null)
+          SideMenuItem(
+            Icons.people_outline,
+            'друзі',
+            () => openPage(c, FriendsPage(service: FriendsService(cloud))),
+          ),
+        SideMenuItem(
+          Icons.card_giftcard,
+          'вішліст',
+          () => openPage(c, const WishlistPage()),
+        ),
+        SideMenuItem(
+          Icons.format_quote,
+          'цитати й нотатки',
+          () => openPage(c, const EntriesPage()),
+        ),
+      ],
     );
   }
 
@@ -102,48 +152,61 @@ class _HomeShellState extends State<HomeShell> {
     int selected,
     ValueChanged<int> onSelect, {
     bool adding = false,
-  }) => Container(
-    decoration: BoxDecoration(
-      color: colors(c).surface,
-      border: Border(top: BorderSide(color: colors(c).outline)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            nav(c, Icons.home_outlined, 'головна', 0, selected, onSelect),
-            nav(c, Icons.shelves, 'полиці', 1, selected, onSelect),
-            IconButton.filled(
-              tooltip: 'Додати книгу',
-              onPressed: () {
-                if (adding) return;
-                final shellRoute = ModalRoute.of(context);
-                openPage(
-                  c,
-                  AddBookPage(
-                    bottomBar: (routeContext) =>
-                        navigation(routeContext, 1, (value) {
-                          if (!mounted || shellRoute == null) return;
-                          Navigator.of(routeContext)
-                              .popUntil((route) => route == shellRoute);
-                          setState(() => index = value);
-                        }, adding: true),
+  }) =>
+      // На широкому екрані вкладки в бічному меню, нижня панель зайва.
+      CenteredForm.isWide(c)
+      ? const SizedBox.shrink()
+      : Container(
+          decoration: BoxDecoration(
+            color: colors(c).surface,
+            border: Border(top: BorderSide(color: colors(c).outline)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  nav(c, Icons.home_outlined, 'головна', 0, selected, onSelect),
+                  nav(c, Icons.shelves, 'полиці', 1, selected, onSelect),
+                  IconButton.filled(
+                    tooltip: 'Додати книгу',
+                    onPressed: () {
+                      if (adding) return;
+                      final shellRoute = ModalRoute.of(context);
+                      openPage(
+                        c,
+                        AddBookPage(
+                          bottomBar: (routeContext) =>
+                              navigation(routeContext, 1, (value) {
+                                if (!mounted || shellRoute == null) return;
+                                Navigator.of(routeContext)
+                                    .popUntil((route) => route == shellRoute);
+                                setState(() => index = value);
+                              }, adding: true),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.add, size: 30),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(52, 52),
+                    ),
                   ),
-                );
-              },
-              icon: const Icon(Icons.add, size: 30),
-              style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                  nav(c, Icons.bar_chart, 'підсумки', 2, selected, onSelect),
+                  nav(
+                    c,
+                    Icons.person_outline,
+                    'профіль',
+                    3,
+                    selected,
+                    onSelect,
+                  ),
+                ],
+              ),
             ),
-            nav(c, Icons.bar_chart, 'підсумки', 2, selected, onSelect),
-            nav(c, Icons.person_outline, 'профіль', 3, selected, onSelect),
-          ],
-        ),
-      ),
-    ),
-  );
+          ),
+        );
 
   Widget nav(
     BuildContext c,
@@ -267,23 +330,28 @@ class HomePage extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.local_florist,
-                  size: 20 * scale,
-                  color: palette.primary,
-                ),
-                SizedBox(width: 4 * scale),
-                Expanded(
-                  child: Text(
-                    'mimbry',
-                    style: TextStyle(
-                      fontFamily: 'Fraunces',
-                      fontStyle: FontStyle.italic,
-                      fontSize: 25 * scale,
-                      color: palette.onSurface,
+                // На широкому екрані логотип уже є в бічному меню.
+                if (CenteredForm.isWide(c))
+                  const Spacer()
+                else ...[
+                  Icon(
+                    Icons.local_florist,
+                    size: 20 * scale,
+                    color: palette.primary,
+                  ),
+                  SizedBox(width: 4 * scale),
+                  Expanded(
+                    child: Text(
+                      'mimbry',
+                      style: TextStyle(
+                        fontFamily: 'Fraunces',
+                        fontStyle: FontStyle.italic,
+                        fontSize: 25 * scale,
+                        color: palette.onSurface,
+                      ),
                     ),
                   ),
-                ),
+                ],
                 TextButton(
                   key: const ValueKey('home-notifications'),
                   style: TextButton.styleFrom(

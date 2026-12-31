@@ -29,7 +29,9 @@ void main() {
       (w) =>
           w is Image &&
           w.image is AssetImage &&
-          (w.image as AssetImage).assetName == 'assets/images/fox.png',
+          (w.image as AssetImage).assetName == 'assets/images/fox.png' &&
+          // Лисичка в бічному меню має власний сталий розмір.
+          w.width != 46,
     ),
   );
 

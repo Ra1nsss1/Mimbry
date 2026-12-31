@@ -13,6 +13,8 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'widget_test.dart' show loadFonts;
 
+import 'package:mimbry/widgets/side_menu.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(
@@ -89,8 +91,11 @@ void main() {
         tester.getRect(find.byKey(ValueKey('shelf-spine-wide-$i')));
     expect(spine(0).width, greaterThan(40));
     expect(spine(1).left - spine(0).right, greaterThan(20));
-    // Полиця стоїть посередині вікна.
-    expect((spine(0).left + spine(7).right) / 2, closeTo(950, 1));
+    // Полиця стоїть посередині місця праворуч від меню.
+    expect(
+      (spine(0).left + spine(7).right) / 2,
+      closeTo(SideMenu.width + (1900 - SideMenu.width) / 2, 1),
+    );
     expect(tester.takeException(), isNull);
   });
   testWidgets(
