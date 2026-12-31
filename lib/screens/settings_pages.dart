@@ -19,6 +19,8 @@ import 'friends_page.dart';
 import '../widgets/wide_layout.dart';
 import '../widgets/centered_form.dart';
 import '../widgets/wide_fab.dart';
+import '../data/cover_finder.dart';
+import 'cover_search_page.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({
@@ -1111,6 +1113,15 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
         const SizedBox(height: 22),
         group('БІБЛІОТЕКА', [
+          // Телефон доповнює обкладинки під час імпорту, а на сайті
+          // після імпорту потрібна окрема кнопка.
+          if (CenteredForm.isWide(c) && CoverFinder.missing(s).isNotEmpty)
+            item(
+              Icons.image_search,
+              'Знайти обкладинки',
+              value: 'без обкладинки ${CoverFinder.missing(s).length}',
+              onTap: () => openPage(c, const CoverSearchPage()),
+            ),
           item(
             Icons.flag_outlined,
             'Цілі та виклики',
