@@ -1599,92 +1599,100 @@ class _LibraryPageState extends State<LibraryPage> {
     final body = CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: heading(
-                        c,
-                        widget.selectForReading ? 'обери книгу' : 'бібліотека',
-                        size: 36,
+        WideSliver(
+          sliver: SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: heading(
+                          c,
+                          widget.selectForReading
+                              ? 'обери книгу'
+                              : 'бібліотека',
+                          size: 36,
+                        ),
                       ),
-                    ),
-                    IconButton.outlined(
-                      tooltip: 'Сортувати книги',
-                      style: IconButton.styleFrom(
-                        backgroundColor: p.surface,
-                        side: BorderSide(color: p.outline),
+                      IconButton.outlined(
+                        tooltip: 'Сортувати книги',
+                        style: IconButton.styleFrom(
+                          backgroundColor: p.surface,
+                          side: BorderSide(color: p.outline),
+                        ),
+                        onPressed: () => chooseOrder(c),
+                        icon: const Icon(Icons.filter_list_rounded, size: 20),
                       ),
-                      onPressed: () => chooseOrder(c),
-                      icon: const Icon(Icons.filter_list_rounded, size: 20),
-                    ),
-                  ],
-                ),
-                Text(
-                  '${owned.length} КНИГ',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: p.onSurfaceVariant,
+                    ],
                   ),
-                ),
-                const SizedBox(height: 11),
-                TextField(
-                  onChanged: (value) => setState(() => query = value),
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: 'назва, автор, isbn',
-                    filled: true,
-                    fillColor: p.surface,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: 13,
-                      horizontal: 14,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      borderSide: BorderSide(color: p.outline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      borderSide: BorderSide(color: p.primary),
+                  Text(
+                    '${owned.length} КНИГ',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: p.onSurfaceVariant,
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Pills<ReadingStatus?>(
-                  items: const {
-                    null: 'усі',
-                    ReadingStatus.reading: 'читаю',
-                    ReadingStatus.finished: 'прочитано',
-                    ReadingStatus.want: 'хочу',
-                    ReadingStatus.abandoned: 'dnf',
-                  },
-                  selected: status,
-                  onSelect: (value) => setState(() => status = value),
-                ),
-              ],
+                  const SizedBox(height: 11),
+                  TextField(
+                    onChanged: (value) => setState(() => query = value),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: 'назва, автор, isbn',
+                      filled: true,
+                      fillColor: p.surface,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 13,
+                        horizontal: 14,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: BorderSide(color: p.outline),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(28),
+                        borderSide: BorderSide(color: p.primary),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Pills<ReadingStatus?>(
+                    items: const {
+                      null: 'усі',
+                      ReadingStatus.reading: 'читаю',
+                      ReadingStatus.finished: 'прочитано',
+                      ReadingStatus.want: 'хочу',
+                      ReadingStatus.abandoned: 'dnf',
+                    },
+                    selected: status,
+                    onSelect: (value) => setState(() => status = value),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          sliver: books.isEmpty
-              ? const SliverToBoxAdapter(
-                  child: EmptyState('Нічого не знайдено. Спробуй інший запит.'),
-                )
-              : BookGrid(
-                  books: books,
-                  onSelect: widget.selectForReading
-                      ? (book) => Navigator.pop(c, book)
-                      : null,
-                ),
+        WideSliver(
+          sliver: SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            sliver: books.isEmpty
+                ? const SliverToBoxAdapter(
+                    child: EmptyState(
+                      'Нічого не знайдено. Спробуй інший запит.',
+                    ),
+                  )
+                : BookGrid(
+                    books: books,
+                    onSelect: widget.selectForReading
+                        ? (book) => Navigator.pop(c, book)
+                        : null,
+                  ),
+          ),
         ),
       ],
     );
