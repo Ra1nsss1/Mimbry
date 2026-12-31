@@ -403,6 +403,11 @@ class _AddSearchRow extends StatelessWidget {
                         child: Image.network(
                           coverUrl.toString(),
                           fit: BoxFit.cover,
+                          // Google Books не дозволяє сайтам читати файл
+                          // (CORS). Тоді браузер показує його сам, через
+                          // звичайний тег <img>. На телефоні не впливає.
+                          webHtmlElementStrategy:
+                              WebHtmlElementStrategy.fallback,
                           errorBuilder: (_, _, _) => placeholder,
                         ),
                       ),
@@ -855,6 +860,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                               : Image.network(
                                   book.coverUrl.toString(),
                                   fit: BoxFit.cover,
+                                  webHtmlElementStrategy:
+                                      WebHtmlElementStrategy.fallback,
                                   errorBuilder: (_, _, _) =>
                                       const Icon(Icons.menu_book_outlined),
                                 ),
