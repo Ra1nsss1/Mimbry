@@ -22,6 +22,8 @@ import '../data/home_cards.dart';
 import '../widgets/recent_books_card.dart';
 import '../widgets/quote_card.dart';
 import '../widgets/genres_card.dart';
+import '../data/cover_finder.dart';
+import 'cover_search_page.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -540,6 +542,9 @@ class HomePage extends StatelessWidget {
                 ),
                 RecentBooksCard(
                   books: recentlyFinished(store.owned),
+                  onFindCovers: CoverFinder.missing(store).isEmpty
+                      ? null
+                      : () => openPage(c, const CoverSearchPage()),
                   onOpen: (book) => openBookPage(c, book.id),
                 ),
                 if (!three) picker,
