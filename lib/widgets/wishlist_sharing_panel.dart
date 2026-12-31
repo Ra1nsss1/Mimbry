@@ -6,6 +6,7 @@ import '../data/wishlist_sharing.dart';
 import '../screens/shared_wishlist_page.dart';
 import 'common.dart';
 import 'library_scope.dart';
+import 'centered_form.dart';
 
 class WishlistSharingPanel extends StatefulWidget {
   const WishlistSharingPanel({super.key});
@@ -207,6 +208,7 @@ class _WishlistSharingPanelState extends State<WishlistSharingPanel> {
             ],
           ),
         ),
+        if (CenteredForm.isWide(c)) const SizedBox(height: 14),
         OutlinedButton.icon(
           onPressed: service == null || busy ? null : openOther,
           icon: const Icon(Icons.link),
