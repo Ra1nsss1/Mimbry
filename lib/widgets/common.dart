@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/library.dart';
 import '../data/cover_files.dart';
 import 'local_cover.dart';
+import 'wide_layout.dart';
 
 ColorScheme colors(BuildContext c) => Theme.of(c).colorScheme;
 Widget heading(BuildContext c, String text, {double size = 28}) => Text(
@@ -89,7 +90,7 @@ class PageBody extends StatelessWidget {
           : null,
     ),
     body: SafeArea(
-      child: ListView(
+      child: WideListView(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
         children: [
           for (final child in children) ...[child, const SizedBox(height: 14)],
