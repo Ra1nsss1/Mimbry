@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/friends.dart';
 import '../widgets/common.dart';
+import '../widgets/wide_sliver.dart';
 
 /// Профіль друга: шапка зі статистикою, що читає зараз,
 /// останні відгуки й полиця прочитаних книг.
@@ -459,57 +460,63 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
               .toList();
           return CustomScrollView(
             slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      header(profile),
-                      if (profile.hidden) ...[
-                        const SizedBox(height: 18),
-                        Center(
-                          child: EmptyState(
-                            '${profile.name} поки не показує свої книги.',
-                          ),
-                        ),
-                      ] else ...[
-                        if (reading.isNotEmpty) ...[
-                          section('Читає зараз'),
-                          for (final item in reading) readingCard(item),
-                        ],
-                        if (reviews.isNotEmpty) ...[
-                          section('Останні відгуки'),
-                          for (final item in reviews) reviewCard(item),
-                        ],
-                        section(
-                          'Прочитане',
-                          count: finished.isEmpty ? null : '${finished.length}',
-                        ),
-                        if (finished.isEmpty)
-                          const Center(
+              WideSliver(
+                sliver: SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        header(profile),
+                        if (profile.hidden) ...[
+                          const SizedBox(height: 18),
+                          Center(
                             child: EmptyState(
-                              'Тут поки немає прочитаних книг.',
+                              '${profile.name} поки не показує свої книги.',
                             ),
                           ),
+                        ] else ...[
+                          if (reading.isNotEmpty) ...[
+                            section('Читає зараз'),
+                            for (final item in reading) readingCard(item),
+                          ],
+                          if (reviews.isNotEmpty) ...[
+                            section('Останні відгуки'),
+                            for (final item in reviews) reviewCard(item),
+                          ],
+                          section(
+                            'Прочитане',
+                            count: finished.isEmpty
+                                ? null
+                                : '${finished.length}',
+                          ),
+                          if (finished.isEmpty)
+                            const Center(
+                              child: EmptyState(
+                                'Тут поки немає прочитаних книг.',
+                              ),
+                            ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
               if (!profile.hidden && finished.isNotEmpty)
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                  sliver: SliverGrid.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 130,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          childAspectRatio: .58,
-                        ),
-                    itemCount: finished.length,
-                    itemBuilder: (_, i) => shelfTile(finished[i]),
+                WideSliver(
+                  sliver: SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    sliver: SliverGrid.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 130,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                            childAspectRatio: .58,
+                          ),
+                      itemCount: finished.length,
+                      itemBuilder: (_, i) => shelfTile(finished[i]),
+                    ),
                   ),
                 ),
             ],
