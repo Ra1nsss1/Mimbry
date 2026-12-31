@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../auth/account_controller.dart';
+import '../data/friends.dart';
 import '../data/transfer.dart';
 import '../data/profile_avatar.dart';
 import '../widgets/common.dart';
@@ -14,6 +15,7 @@ import '../theme/app_theme.dart';
 import 'library_pages.dart';
 import 'reading_pages.dart';
 import 'account_page.dart';
+import 'friends_page.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({
@@ -1030,6 +1032,36 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           item(Icons.language, 'Мова', value: 'Українська'),
         ]),
+        if (s.cloud != null) ...[
+          const SizedBox(height: 22),
+          group('СПІЛЬНОТА', [
+            item(
+              Icons.people_outline,
+              'Друзі',
+              onTap: () =>
+                  openPage(c, FriendsPage(service: FriendsService(s.cloud!))),
+            ),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 13),
+              visualDensity: VisualDensity.compact,
+              secondary: Icon(
+                Icons.visibility_outlined,
+                color: p.primary,
+                size: 20,
+              ),
+              title: const Text(
+                'Показувати друзям мої книги',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+              ),
+              subtitle: const Text('Прочитане, оцінки й відгуки'),
+              value: s.data.shareBooks,
+              onChanged: (value) {
+                setState(() => s.data.shareBooks = value);
+                s.save();
+              },
+            ),
+          ]),
+        ],
         const SizedBox(height: 22),
         group('ЧИТАННЯ', [
           item(

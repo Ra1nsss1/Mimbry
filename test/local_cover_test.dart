@@ -15,6 +15,15 @@ void main() {
     () => SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty(),
   );
+  test('cover is decoded at tile size, not at full 600x900', () {
+    // Плитка 110×165 на екрані з щільністю 3 → 330 пікселів у ширину.
+    expect(decodeWidth(BoxConstraints.tight(const Size(110, 165)), 3), 330);
+    // Висока вузька плитка: ширину беремо з висоти, щоб обкладинка не розмилась.
+    expect(decodeWidth(BoxConstraints.tight(const Size(40, 165)), 2), 220);
+    // Великий перегляд: декодуємо як є.
+    expect(decodeWidth(BoxConstraints.tight(const Size(400, 600)), 3), isNull);
+    expect(decodeWidth(const BoxConstraints(), 3), isNull);
+  });
   testWidgets('failed cover can be retried without restarting the screen', (
     tester,
   ) async {

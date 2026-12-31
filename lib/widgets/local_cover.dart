@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -73,19 +74,40 @@ class LocalCoverState extends State<LocalCover> {
         );
       }
       final data = snapshot.data!;
-      return data is Uint8List
-          ? Image.memory(
-              data,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, error, stack) => retry(),
-            )
-          : Image.file(
-              data as File,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, error, stack) => retry(),
-            );
+      // Обкладинка зберігається до 600×900, а плитка на екрані значно менша.
+      // Декодуємо картинку одразу під розмір плитки: менше пам'яті й ривків.
+      return LayoutBuilder(
+        builder: (context, box) {
+          final width = decodeWidth(
+            box,
+            MediaQuery.devicePixelRatioOf(context),
+          );
+          return data is Uint8List
+              ? Image.memory(
+                  data,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  cacheWidth: width,
+                  errorBuilder: (_, error, stack) => retry(),
+                )
+              : Image.file(
+                  data as File,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  cacheWidth: width,
+                  errorBuilder: (_, error, stack) => retry(),
+                );
+        },
+      );
     },
   );
+}
+
+/// Ширина, до якої варто декодувати обкладинку (пропорції 2:3) у цьому місці.
+int? decodeWidth(BoxConstraints box, double pixelRatio) {
+  if (!box.hasBoundedWidth && !box.hasBoundedHeight) return null;
+  final byWidth = box.hasBoundedWidth ? box.maxWidth : 0.0;
+  final byHeight = box.hasBoundedHeight ? box.maxHeight / 1.5 : 0.0;
+  final width = (max(byWidth, byHeight) * pixelRatio).ceil();
+  return width <= 0 || width >= 600 ? null : width;
 }

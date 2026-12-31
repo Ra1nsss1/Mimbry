@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/library.dart';
+import 'cover_cache.dart';
 
 final _wishlistToken = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
@@ -96,8 +97,10 @@ class WishlistSharingService {
   const WishlistSharingService(this.client);
   final SupabaseClient client;
 
-  Future<Uint8List> cover(String path) =>
-      client.storage.from('mimbry-covers').download(path);
+  Future<Uint8List> cover(String path) => CoverCache.shared.get(
+    path,
+    () => client.storage.from('mimbry-covers').download(path),
+  );
 
   Future<WishlistSharingState> state() async => WishlistSharingState.fromJson(
     Map<String, dynamic>.from(await client.rpc('get_wishlist_sharing') as Map),
