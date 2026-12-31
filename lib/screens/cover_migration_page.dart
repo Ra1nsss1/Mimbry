@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/library_save_error.dart';
 import '../widgets/library_scope.dart';
+import '../widgets/wide_layout.dart';
 
 class CoverMigrationPage extends StatefulWidget {
   const CoverMigrationPage({super.key});
@@ -52,7 +53,7 @@ class _CoverMigrationPageState extends State<CoverMigrationPage> {
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Перенесення обкладинок')),
-        body: ListView(
+        body: WideListView(
           padding: const EdgeInsets.all(20),
           children: [
             const Text(

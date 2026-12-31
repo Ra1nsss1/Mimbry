@@ -6,6 +6,7 @@ import '../data/book_catalog.dart';
 import '../data/csv_import_preview.dart';
 import '../data/goodreads_details.dart';
 import '../widgets/library_scope.dart';
+import '../widgets/wide_layout.dart';
 
 class GoodreadsEnrichmentPage extends StatefulWidget {
   const GoodreadsEnrichmentPage({super.key, required this.imported});
@@ -81,7 +82,7 @@ class _GoodreadsEnrichmentPageState extends State<GoodreadsEnrichmentPage> {
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Підсумок імпорту')),
-        body: ListView(
+        body: WideListView(
           padding: const EdgeInsets.all(20),
           children: [
             Text('Додано книг: ${widget.imported.additions.length}'),
