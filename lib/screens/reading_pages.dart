@@ -1520,7 +1520,11 @@ class GoalsPage extends StatelessWidget {
                 children: [
                   caption('ВИКЛИКИ'),
                   if (s.data.challenges.isEmpty)
-                    const EmptyState('Додай власний читацький виклик через +.')
+                    const Center(
+                      child: EmptyState(
+                        'Додай власний читацький виклик через +.',
+                      ),
+                    )
                   else
                     for (final (index, challenge) in s.data.challenges.indexed)
                       Padding(
