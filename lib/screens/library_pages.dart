@@ -2339,7 +2339,7 @@ class _EntriesPageState extends State<EntriesPage> {
       ),
       body: SafeArea(
         bottom: widget.bottomBar == null,
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 80),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
