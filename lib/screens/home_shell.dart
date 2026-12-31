@@ -18,6 +18,8 @@ import '../widgets/wide_home.dart';
 import '../data/reading_days.dart';
 import '../widgets/pages_chart.dart';
 import '../widgets/book_picker_card.dart';
+import '../data/home_cards.dart';
+import '../widgets/recent_books_card.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -522,6 +524,10 @@ class HomePage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: queueBlock(left),
                   ),
+                ),
+                RecentBooksCard(
+                  books: recentlyFinished(store.owned),
+                  onOpen: (book) => openBookPage(c, book.id),
                 ),
                 if (!three) picker,
               ],
