@@ -8,6 +8,8 @@ import 'package:mimbry/widgets/wide_home.dart';
 
 import 'widget_test.dart' show loadFonts;
 
+import 'package:mimbry/widgets/pages_chart.dart';
+
 void main() {
   setUp(
     () => SharedPreferencesAsyncPlatform.instance =
@@ -42,6 +44,7 @@ void main() {
     // Штампи праворуч від книги, а вміст не ширший за межу.
     expect(stamps.left, greaterThan(reading.right));
     expect(stamps.right - reading.left, lessThan(WideHome.maxWidth));
+    expect(find.byType(PagesChart), findsOneWidget);
     expect(fox(tester).width, closeTo(51 * 1.15 * 1.8, .1));
   });
 

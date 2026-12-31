@@ -15,6 +15,8 @@ import '../data/friends.dart';
 import 'friends_page.dart';
 import '../widgets/wide_sliver.dart';
 import '../widgets/wide_home.dart';
+import '../data/reading_days.dart';
+import '../widgets/pages_chart.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -526,6 +528,7 @@ class HomePage extends StatelessWidget {
                 year: store.data.goalYear,
                 scale: right,
               ),
+              PagesChart(pagesByDay(store.data.sessions, now)),
             ],
           );
         }
