@@ -445,7 +445,7 @@ class _ThemeFrame extends StatelessWidget {
           ),
         ),
         body: SafeArea(
-          child: ListView(
+          child: WideListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
             children: [
               heading(c, 'Обери настрій', size: 32),
