@@ -750,7 +750,7 @@ class _StreakPageState extends State<StreakPage> {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             Row(
