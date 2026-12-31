@@ -490,14 +490,16 @@ class HomePage extends StatelessWidget {
         ];
         if (CenteredForm.isWide(c) &&
             constraints.maxWidth >= WideHome.minWidth) {
-          final left = (WideHome.leftWidth(constraints.maxWidth) / 390).clamp(
-            .75,
-            1.15,
+          final widths = WideHome.columnWidths(constraints.maxWidth);
+          final left = (widths[0] / 390).clamp(.75, 1.3);
+          final right = (widths[1] / 390).clamp(.75, 1.15);
+          // На великому моніторі додаткові картки стоять третьою
+          // колонкою, а на ноутбуці доповнюють перші дві.
+          final picker = BookPickerCard(
+            books: queue,
+            onOpen: (book) => openBookPage(c, book.id),
           );
-          final right = (WideHome.rightWidth(constraints.maxWidth) / 390).clamp(
-            .75,
-            1.05,
-          );
+          final three = widths.length == 3;
           return WideHome(
             header: [
               Row(
@@ -509,31 +511,31 @@ class HomePage extends StatelessWidget {
               subtitle,
               const SizedBox(height: 14),
             ],
-            left: [
-              if (current != null)
-                _HomeReadingCard(book: current, scale: left, fox: 1.8)
-              else
-                emptyReading,
-              Panel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: queueBlock(left),
+            columns: [
+              [
+                if (current != null)
+                  _HomeReadingCard(book: current, scale: left, fox: 1.8)
+                else
+                  emptyReading,
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: queueBlock(left),
+                  ),
                 ),
-              ),
-              BookPickerCard(
-                books: queue,
-                onOpen: (book) => openBookPage(c, book.id),
-              ),
-            ],
-            right: [
-              Panel(child: streak(right)),
-              _HomeGoal(
-                done: done,
-                target: store.data.goal,
-                year: store.data.goalYear,
-                scale: right,
-              ),
-              PagesChart(pagesByDay(store.data.sessions, now)),
+                if (!three) picker,
+              ],
+              [
+                Panel(child: streak(right)),
+                _HomeGoal(
+                  done: done,
+                  target: store.data.goal,
+                  year: store.data.goalYear,
+                  scale: right,
+                ),
+                PagesChart(pagesByDay(store.data.sessions, now)),
+              ],
+              if (three) [picker],
             ],
           );
         }

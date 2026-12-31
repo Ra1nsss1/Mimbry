@@ -38,8 +38,19 @@ void main() {
     ),
   );
 
-  testWidgets('On a laptop the home page has two columns', (tester) async {
+  testWidgets('On a big monitor the home page has three columns', (
+    tester,
+  ) async {
     await showHome(tester, const Size(1900, 950));
+    final chart = tester.getRect(find.byType(PagesChart));
+    final picker = tester.getRect(find.byType(BookPickerCard));
+    expect(picker.left, greaterThan(chart.right));
+    // Картки займають майже все місце праворуч від меню.
+    expect(picker.right, greaterThan(1900 - 60));
+  });
+
+  testWidgets('On a laptop the home page has two columns', (tester) async {
+    await showHome(tester, const Size(1440, 900));
     final reading = tester.getRect(find.text('ЗАРАЗ ЧИТАЮ'));
     final stamps = tester.getRect(find.text('штампи за останній тиждень'));
     // Штампи праворуч від книги, а вміст не ширший за межу.
@@ -47,7 +58,7 @@ void main() {
     expect(stamps.right - reading.left, lessThan(WideHome.maxWidth));
     expect(find.byType(PagesChart), findsOneWidget);
     expect(find.byType(BookPickerCard), findsOneWidget);
-    expect(fox(tester).width, closeTo(51 * 1.15 * 1.8, .1));
+    expect(fox(tester).width, closeTo(51 * 1.3 * 1.8, .1));
   });
 
   testWidgets('A narrow window keeps one column', (tester) async {
