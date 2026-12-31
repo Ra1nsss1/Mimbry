@@ -17,6 +17,7 @@ import 'reading_pages.dart';
 import 'account_page.dart';
 import 'friends_page.dart';
 import '../widgets/wide_layout.dart';
+import '../widgets/centered_form.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({
@@ -1203,6 +1204,11 @@ class WishlistPage extends StatelessWidget {
             const SizedBox(height: 12),
             const WishlistSharingPanel(),
             const SizedBox(height: 16),
+            // Лінія відділяє налаштування від самого списку книг.
+            if (CenteredForm.isWide(c)) ...[
+              Divider(color: p.outline),
+              const SizedBox(height: 16),
+            ],
             if (books.isEmpty)
               const EmptyState('Яку книжку хочеш отримати? Додай її через +.')
             else
