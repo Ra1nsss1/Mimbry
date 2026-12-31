@@ -15,6 +15,7 @@ import '../widgets/library_scope.dart';
 import '../widgets/review_panel.dart';
 import 'reading_pages.dart';
 import 'isbn_lookup_page.dart';
+import '../widgets/wide_column.dart';
 
 class AddBookPage extends StatefulWidget {
   const AddBookPage({
@@ -1545,462 +1546,469 @@ class _BookPageState extends State<BookPage> {
                   bottom: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            IconButton.filled(
-                              tooltip: 'Назад',
-                              style: IconButton.styleFrom(
-                                backgroundColor: p.surface,
-                                foregroundColor: p.onSurface,
+                    child: WideColumn(
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              IconButton.filled(
+                                tooltip: 'Назад',
+                                style: IconButton.styleFrom(
+                                  backgroundColor: p.surface,
+                                  foregroundColor: p.onSurface,
+                                ),
+                                onPressed: () => Navigator.maybePop(c),
+                                icon: const Icon(Icons.chevron_left),
                               ),
-                              onPressed: () => Navigator.maybePop(c),
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            IconButton.filled(
-                              tooltip: 'Улюблена книга',
-                              style: IconButton.styleFrom(
-                                backgroundColor: p.surface,
-                                foregroundColor: p.primary,
+                              IconButton.filled(
+                                tooltip: 'Улюблена книга',
+                                style: IconButton.styleFrom(
+                                  backgroundColor: p.surface,
+                                  foregroundColor: p.primary,
+                                ),
+                                onPressed: () {
+                                  b.favorite = !b.favorite;
+                                  s.save();
+                                },
+                                icon: Icon(
+                                  b.favorite
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                ),
                               ),
-                              onPressed: () {
-                                b.favorite = !b.favorite;
-                                s.save();
-                              },
-                              icon: Icon(
-                                b.favorite
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        LayoutBuilder(
-                          builder: (c, box) {
-                            final width = (box.maxWidth * .38).clamp(
-                              0.0,
-                              156.0,
-                            );
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 5),
-                                  child: Transform.rotate(
-                                    angle: -.065,
-                                    child: Cover(
-                                      b,
-                                      width: width,
-                                      height: width * 1.5,
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          LayoutBuilder(
+                            builder: (c, box) {
+                              final width = (box.maxWidth * .38).clamp(
+                                0.0,
+                                156.0,
+                              );
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 5),
+                                    child: Transform.rotate(
+                                      angle: -.065,
+                                      child: Cover(
+                                        b,
+                                        width: width,
+                                        height: width * 1.5,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 19),
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 12),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (b.series.isNotEmpty)
+                                  const SizedBox(width: 19),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (b.series.isNotEmpty)
+                                            Text(
+                                              '${b.series.toUpperCase()} · ${b.number}${b.seriesTotal == null ? '' : '/${b.seriesTotal}'}',
+                                              style: TextStyle(
+                                                color: p.primary,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          heading(c, b.title, size: 32),
+                                          if (b.author.isNotEmpty)
+                                            muted(c, b.author),
+                                          const SizedBox(height: 8),
+                                          FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.centerLeft,
+                                            child: FlowerRating(
+                                              b.rating,
+                                              onChanged: (v) {
+                                                b.rating = v;
+                                                s.save();
+                                              },
+                                            ),
+                                          ),
                                           Text(
-                                            '${b.series.toUpperCase()} · ${b.number}${b.seriesTotal == null ? '' : '/${b.seriesTotal}'}',
+                                            [
+                                              '${b.pages} стор.',
+                                              if (b.genre.isNotEmpty) b.genre,
+                                            ].join(' · ').toUpperCase(),
                                             style: TextStyle(
-                                              color: p.primary,
-                                              fontSize: 10,
+                                              color: p.onSurfaceVariant,
+                                              fontSize: 9,
                                               fontWeight: FontWeight.w800,
                                             ),
                                           ),
-                                        heading(c, b.title, size: 32),
-                                        if (b.author.isNotEmpty)
-                                          muted(c, b.author),
-                                        const SizedBox(height: 8),
-                                        FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          alignment: Alignment.centerLeft,
-                                          child: FlowerRating(
-                                            b.rating,
-                                            onChanged: (v) {
-                                              b.rating = v;
-                                              s.save();
-                                            },
-                                          ),
-                                        ),
-                                        Text(
-                                          [
-                                            '${b.pages} стор.',
-                                            if (b.genre.isNotEmpty) b.genre,
-                                          ].join(' · ').toUpperCase(),
-                                          style: TextStyle(
-                                            color: p.onSurfaceVariant,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        if (b.series.isNotEmpty) ...[
-                                          const SizedBox(height: 16),
-                                          InkWell(
-                                            onTap: next == null
-                                                ? null
-                                                : () => openPage(
-                                                    c,
-                                                    BookPage(next.id),
-                                                  ),
-                                            child: Row(
-                                              children: [
-                                                for (
-                                                  var i = 1;
-                                                  i <=
-                                                      (b.seriesTotal ??
-                                                              b.number)
-                                                          .clamp(1, 3);
-                                                  i++
-                                                )
-                                                  Container(
-                                                    width: 14,
-                                                    height: i == b.number
-                                                        ? 34
-                                                        : 30,
-                                                    margin:
-                                                        const EdgeInsets.only(
-                                                          right: 3,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color: i == b.number
-                                                          ? p.primary
-                                                          : volumes.contains(i)
-                                                          ? const Color(
-                                                              0xFF2C5A55,
-                                                            )
-                                                          : null,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            2,
+                                          if (b.series.isNotEmpty) ...[
+                                            const SizedBox(height: 16),
+                                            InkWell(
+                                              onTap: next == null
+                                                  ? null
+                                                  : () => openPage(
+                                                      c,
+                                                      BookPage(next.id),
+                                                    ),
+                                              child: Row(
+                                                children: [
+                                                  for (
+                                                    var i = 1;
+                                                    i <=
+                                                        (b.seriesTotal ??
+                                                                b.number)
+                                                            .clamp(1, 3);
+                                                    i++
+                                                  )
+                                                    Container(
+                                                      width: 14,
+                                                      height: i == b.number
+                                                          ? 34
+                                                          : 30,
+                                                      margin:
+                                                          const EdgeInsets.only(
+                                                            right: 3,
                                                           ),
-                                                      border: Border.all(
-                                                        color: p.outline,
+                                                      decoration: BoxDecoration(
+                                                        color: i == b.number
+                                                            ? p.primary
+                                                            : volumes.contains(
+                                                                i,
+                                                              )
+                                                            ? const Color(
+                                                                0xFF2C5A55,
+                                                              )
+                                                            : null,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              2,
+                                                            ),
+                                                        border: Border.all(
+                                                          color: p.outline,
+                                                        ),
                                                       ),
                                                     ),
+                                                  Expanded(
+                                                    child: muted(
+                                                      c,
+                                                      'книга ${b.number}${next == null ? '' : ' · читати далі'}',
+                                                    ),
                                                   ),
-                                                Expanded(
-                                                  child: muted(
-                                                    c,
-                                                    'книга ${b.number}${next == null ? '' : ' · читати далі'}',
-                                                  ),
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
-                                          ),
+                                          ],
                                         ],
-                                      ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 14,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    border: Border.all(color: p.outline),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Row(
-                    children: [
-                      for (final status in ReadingStatus.values)
-                        if (status != ReadingStatus.abandoned ||
-                            b.status == status)
-                          Expanded(
-                            child: Semantics(
-                              selected: b.status == status,
-                              child: TextButton(
-                                style: TextButton.styleFrom(
-                                  minimumSize: const Size(0, 30),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 2,
-                                    vertical: 6,
-                                  ),
-                                  backgroundColor: b.status == status
-                                      ? active
-                                      : null,
-                                  foregroundColor: b.status == status
-                                      ? p.onPrimary
-                                      : p.onSurfaceVariant,
-                                ),
-                                onPressed: () => s.changeStatus(b, status),
-                                child: Text(
-                                  status.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-                if (b.status != ReadingStatus.finished && b.page < b.pages)
-                  FilledButton.icon(
-                    onPressed: () => openPage(c, LogReadingPage(b.id)),
-                    icon: const Icon(Icons.menu_book),
-                    label: const Text('записати читання'),
-                  ),
-                if (b.status == ReadingStatus.finished ||
-                    b.status == ReadingStatus.abandoned ||
-                    b.review.trim().isNotEmpty)
-                  ReviewPanel(b),
-                Panel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'КАРТКА ВИДАННЯ',
-                              style: TextStyle(
-                                color: p.primary,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          if (b.status == ReadingStatus.finished &&
-                              b.finished != null)
-                            Transform.rotate(
-                              angle: -.18,
-                              child: Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: p.primary,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: Text(
-                                  'ГОТОВО\n${shortDate(b.finished!).split('.').take(2).join('.')}',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: p.primary,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      Divider(color: p.primary),
-                      Row(
-                        children: [
-                          Expanded(child: Text(b.format)),
-                          Text(
-                            '${b.price.toStringAsFixed(b.price.truncateToDouble() == b.price ? 0 : 2)} ${b.currency}',
-                          ),
-                          if (b.purchased != null) ...[
-                            const SizedBox(width: 18),
-                            muted(
-                              c,
-                              '${b.purchased!.month.toString().padLeft(2, '0')}.${b.purchased!.year}',
-                            ),
-                          ],
-                        ],
-                      ),
-                      const Divider(),
-                      for (final edition in b.editions)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(edition),
-                          trailing: IconButton(
-                            tooltip: 'Видалити видання',
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              b.editions.remove(edition);
-                              s.save();
-                            },
-                          ),
-                        ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.add),
-                        label: const Text('ще одне видання'),
-                        onPressed: () async {
-                          final text = await editText(
-                            c,
-                            'Видання',
-                            'Наприклад: аудіокнига · 9 €',
-                          );
-                          if (text != null && text.trim().isNotEmpty) {
-                            b.editions.add(text.trim());
-                            s.save();
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                DefaultTabController(
-                  length: 4,
-                  initialIndex: [
-                    'цитати',
-                    'нотатки',
-                    'персонажі',
-                    'слова',
-                  ].indexOf(tab),
-                  child: TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    onTap: (index) => setState(
-                      () => tab = [
-                        'цитати',
-                        'нотатки',
-                        'персонажі',
-                        'слова',
-                      ][index],
-                    ),
-                    tabs: const [
-                      Tab(text: 'цитати'),
-                      Tab(text: 'нотатки'),
-                      Tab(text: 'персонажі'),
-                      Tab(text: 'слова'),
-                    ],
-                  ),
-                ),
-                if (tab == 'персонажі')
-                  OutlinedButton(
-                    onPressed: () => openPage(
-                      c,
-                      CharactersPage(b.id, bottomBar: widget.bottomBar),
-                    ),
-                    child: Text(
-                      'персонажі · ${s.data.characters.where((v) => v.bookId == b.id).length}',
-                    ),
-                  )
-                else ...[
-                  if (entries.isEmpty &&
-                      (tab != 'нотатки' ||
-                          !s.data.sessions.any(
-                            (v) => v.bookId == b.id && v.note.isNotEmpty,
-                          )))
-                    EmptyState('Тут з’являться твої $tab.'),
-                  for (final e in entries)
-                    if (tab == 'цитати') _BookQuote(e) else EntryCard(e),
-                  if (tab == 'нотатки')
-                    for (final session in s.data.sessions.reversed)
-                      if (session.bookId == b.id && session.note.isNotEmpty)
-                        _SessionNoteCard(session),
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        openPage(c, EntryEditor(bookId: b.id, kind: tab)),
-                    icon: const Icon(Icons.add),
-                    label: Text(
-                      'додати ${tab == 'цитати'
-                          ? 'цитату'
-                          : tab == 'слова'
-                          ? 'слово'
-                          : 'нотатку'}',
-                    ),
-                  ),
-                ],
-                if (characters.isNotEmpty && tab != 'персонажі')
-                  InkWell(
-                    onTap: () => openPage(
-                      c,
-                      CharactersPage(b.id, bottomBar: widget.bottomBar),
+          WideColumn(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      border: Border.all(color: p.outline),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                     child: Row(
                       children: [
-                        for (final character in characters.take(5))
-                          CircleAvatar(
-                            radius: 13,
-                            backgroundColor: active,
-                            foregroundColor: p.onPrimary,
-                            child: Text(
-                              character.name.isEmpty
-                                  ? '?'
-                                  : character.name.characters.first
-                                        .toUpperCase(),
-                            ),
-                          ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'персонажі · ${characters.length}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
+                        for (final status in ReadingStatus.values)
+                          if (status != ReadingStatus.abandoned ||
+                              b.status == status)
+                            Expanded(
+                              child: Semantics(
+                                selected: b.status == status,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(0, 30),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                      vertical: 6,
+                                    ),
+                                    backgroundColor: b.status == status
+                                        ? active
+                                        : null,
+                                    foregroundColor: b.status == status
+                                        ? p.onPrimary
+                                        : p.onSurfaceVariant,
+                                  ),
+                                  onPressed: () => s.changeStatus(b, status),
+                                  child: Text(
+                                    status.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
-                              Text(
-                                'відкрити мапу зв’язків →',
-                                style: TextStyle(color: p.primary),
+                            ),
+                      ],
+                    ),
+                  ),
+                  if (b.status != ReadingStatus.finished && b.page < b.pages)
+                    FilledButton.icon(
+                      onPressed: () => openPage(c, LogReadingPage(b.id)),
+                      icon: const Icon(Icons.menu_book),
+                      label: const Text('записати читання'),
+                    ),
+                  if (b.status == ReadingStatus.finished ||
+                      b.status == ReadingStatus.abandoned ||
+                      b.review.trim().isNotEmpty)
+                    ReviewPanel(b),
+                  Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'КАРТКА ВИДАННЯ',
+                                style: TextStyle(
+                                  color: p.primary,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            if (b.status == ReadingStatus.finished &&
+                                b.finished != null)
+                              Transform.rotate(
+                                angle: -.18,
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: p.primary,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'ГОТОВО\n${shortDate(b.finished!).split('.').take(2).join('.')}',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: p.primary,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        Divider(color: p.primary),
+                        Row(
+                          children: [
+                            Expanded(child: Text(b.format)),
+                            Text(
+                              '${b.price.toStringAsFixed(b.price.truncateToDouble() == b.price ? 0 : 2)} ${b.currency}',
+                            ),
+                            if (b.purchased != null) ...[
+                              const SizedBox(width: 18),
+                              muted(
+                                c,
+                                '${b.purchased!.month.toString().padLeft(2, '0')}.${b.purchased!.year}',
                               ),
                             ],
+                          ],
+                        ),
+                        const Divider(),
+                        for (final edition in b.editions)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(edition),
+                            trailing: IconButton(
+                              tooltip: 'Видалити видання',
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                b.editions.remove(edition);
+                                s.save();
+                              },
+                            ),
                           ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.add),
+                          label: const Text('ще одне видання'),
+                          onPressed: () async {
+                            final text = await editText(
+                              c,
+                              'Видання',
+                              'Наприклад: аудіокнига · 9 €',
+                            );
+                            if (text != null && text.trim().isNotEmpty) {
+                              b.editions.add(text.trim());
+                              s.save();
+                            }
+                          },
                         ),
                       ],
                     ),
                   ),
-                if (b.status != ReadingStatus.abandoned)
-                  TextButton(
-                    onPressed: () => s.changeStatus(b, ReadingStatus.abandoned),
-                    child: const Text('позначити як dnf'),
+                  DefaultTabController(
+                    length: 4,
+                    initialIndex: [
+                      'цитати',
+                      'нотатки',
+                      'персонажі',
+                      'слова',
+                    ].indexOf(tab),
+                    child: TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      onTap: (index) => setState(
+                        () => tab = [
+                          'цитати',
+                          'нотатки',
+                          'персонажі',
+                          'слова',
+                        ][index],
+                      ),
+                      tabs: const [
+                        Tab(text: 'цитати'),
+                        Tab(text: 'нотатки'),
+                        Tab(text: 'персонажі'),
+                        Tab(text: 'слова'),
+                      ],
+                    ),
                   ),
-                OutlinedButton.icon(
-                  onPressed: () => openPage(c, BookEditor(book: b)),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('редагувати книгу'),
-                ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.card_giftcard),
-                  label: Text(
-                    b.wishlist
-                        ? 'поставити на свою полицю'
-                        : 'додати у вішліст',
+                  if (tab == 'персонажі')
+                    OutlinedButton(
+                      onPressed: () => openPage(
+                        c,
+                        CharactersPage(b.id, bottomBar: widget.bottomBar),
+                      ),
+                      child: Text(
+                        'персонажі · ${s.data.characters.where((v) => v.bookId == b.id).length}',
+                      ),
+                    )
+                  else ...[
+                    if (entries.isEmpty &&
+                        (tab != 'нотатки' ||
+                            !s.data.sessions.any(
+                              (v) => v.bookId == b.id && v.note.isNotEmpty,
+                            )))
+                      EmptyState('Тут з’являться твої $tab.'),
+                    for (final e in entries)
+                      if (tab == 'цитати') _BookQuote(e) else EntryCard(e),
+                    if (tab == 'нотатки')
+                      for (final session in s.data.sessions.reversed)
+                        if (session.bookId == b.id && session.note.isNotEmpty)
+                          _SessionNoteCard(session),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          openPage(c, EntryEditor(bookId: b.id, kind: tab)),
+                      icon: const Icon(Icons.add),
+                      label: Text(
+                        'додати ${tab == 'цитати'
+                            ? 'цитату'
+                            : tab == 'слова'
+                            ? 'слово'
+                            : 'нотатку'}',
+                      ),
+                    ),
+                  ],
+                  if (characters.isNotEmpty && tab != 'персонажі')
+                    InkWell(
+                      onTap: () => openPage(
+                        c,
+                        CharactersPage(b.id, bottomBar: widget.bottomBar),
+                      ),
+                      child: Row(
+                        children: [
+                          for (final character in characters.take(5))
+                            CircleAvatar(
+                              radius: 13,
+                              backgroundColor: active,
+                              foregroundColor: p.onPrimary,
+                              child: Text(
+                                character.name.isEmpty
+                                    ? '?'
+                                    : character.name.characters.first
+                                          .toUpperCase(),
+                              ),
+                            ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'персонажі · ${characters.length}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  'відкрити мапу зв’язків →',
+                                  style: TextStyle(color: p.primary),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (b.status != ReadingStatus.abandoned)
+                    TextButton(
+                      onPressed: () =>
+                          s.changeStatus(b, ReadingStatus.abandoned),
+                      child: const Text('позначити як dnf'),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () => openPage(c, BookEditor(book: b)),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('редагувати книгу'),
                   ),
-                  onPressed: () {
-                    b.wishlist = !b.wishlist;
-                    s.save();
-                  },
-                ),
-                TextButton.icon(
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('видалити книгу'),
-                  onPressed: () async {
-                    if (await confirm(
-                      c,
-                      'Видалити книгу?',
-                      'Разом із нею буде видалено записи читання, цитати й персонажів.',
-                    )) {
-                      await s.removeBook(b);
-                      if (c.mounted) Navigator.pop(c);
-                    }
-                  },
-                ),
-              ],
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.card_giftcard),
+                    label: Text(
+                      b.wishlist
+                          ? 'поставити на свою полицю'
+                          : 'додати у вішліст',
+                    ),
+                    onPressed: () {
+                      b.wishlist = !b.wishlist;
+                      s.save();
+                    },
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('видалити книгу'),
+                    onPressed: () async {
+                      if (await confirm(
+                        c,
+                        'Видалити книгу?',
+                        'Разом із нею буде видалено записи читання, цитати й персонажів.',
+                      )) {
+                        await s.removeBook(b);
+                        if (c.mounted) Navigator.pop(c);
+                      }
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ],
