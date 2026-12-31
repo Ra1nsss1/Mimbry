@@ -1321,7 +1321,7 @@ class GoalsPage extends StatelessWidget {
       bottomNavigationBar: bottomBar?.call(c),
       body: SafeArea(
         bottom: bottomBar == null,
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           children: [
             Row(
