@@ -13,6 +13,7 @@ import 'settings_pages.dart';
 import '../widgets/side_menu.dart';
 import '../data/friends.dart';
 import 'friends_page.dart';
+import '../widgets/wide_sliver.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -1123,158 +1124,162 @@ class _ShelvesPageState extends State<ShelvesPage> {
     // Слівери будують лише ті обкладинки, що видно на екрані.
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: heading(c, 'полиці', size: 36)),
-                    IconButton.outlined(
-                      tooltip: 'Бібліотека і пошук',
-                      style: IconButton.styleFrom(backgroundColor: p.surface),
-                      onPressed:
-                          widget.onOpenLibrary ??
-                          () => openPage(c, const LibraryPage()),
-                      icon: const Icon(Icons.filter_list_rounded, size: 20),
+        WideSliver(
+          sliver: SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: heading(c, 'полиці', size: 36)),
+                      IconButton.outlined(
+                        tooltip: 'Бібліотека і пошук',
+                        style: IconButton.styleFrom(backgroundColor: p.surface),
+                        onPressed:
+                            widget.onOpenLibrary ??
+                            () => openPage(c, const LibraryPage()),
+                        icon: const Icon(Icons.filter_list_rounded, size: 20),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '${owned.length} КНИГ · $seriesCount СЕРІЙ',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: p.onSurfaceVariant,
                     ),
-                  ],
-                ),
-                Text(
-                  '${owned.length} КНИГ · $seriesCount СЕРІЙ',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: p.onSurfaceVariant,
                   ),
-                ),
-                const SizedBox(height: 11),
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: p.outline),
-                  ),
-                  // Material малює підсвітку вкладки поверх світлого тла:
-                  // без нього вона ховалася під ним.
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Row(
-                      children: [
-                        for (final value in modes)
-                          Expanded(
-                            child: Semantics(
-                              selected: mode == value,
-                              button: true,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(24),
-                                onTap: () => setState(() => mode = value),
-                                child: Ink(
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    color: mode == value
-                                        ? active
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      value,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: mode == value
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                        color: mode == value
-                                            ? p.onPrimary
-                                            : p.onSurfaceVariant,
+                  const SizedBox(height: 11),
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: p.outline),
+                    ),
+                    // Material малює підсвітку вкладки поверх світлого тла:
+                    // без нього вона ховалася під ним.
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Row(
+                        children: [
+                          for (final value in modes)
+                            Expanded(
+                              child: Semantics(
+                                selected: mode == value,
+                                button: true,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(24),
+                                  onTap: () => setState(() => mode = value),
+                                  child: Ink(
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      color: mode == value
+                                          ? active
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        value,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: mode == value
+                                              ? FontWeight.w800
+                                              : FontWeight.w600,
+                                          color: mode == value
+                                              ? p.onPrimary
+                                              : p.onSurfaceVariant,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Pills<ReadingStatus?>(
+                    items: {
+                      null: 'усі',
+                      for (final value in ReadingStatus.values)
+                        value: value.label,
+                    },
+                    selected: status,
+                    onSelect: (value) => setState(() {
+                      status = value;
+                      cabinet = 0;
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(
+                      'shelves-genre-$selectedGenre-${genreKeys.join('|')}',
+                    ),
+                    initialValue: selectedGenre,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Жанр'),
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('Усі жанри · ${statusBooks.length}'),
+                      ),
+                      for (final key in genreKeys)
+                        DropdownMenuItem<String>(
+                          value: key,
+                          child: Text(
+                            '${genres[key]} · ${genreCounts[key] ?? 0}',
+                            overflow: TextOverflow.ellipsis,
                           ),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      genre = value;
+                      cabinet = 0;
+                    }),
+                  ),
+                  if (mode == 'корінці' && books.isNotEmpty)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          tooltip: 'Попередня шафа',
+                          onPressed: currentCabinet == 0
+                              ? null
+                              : () => setState(
+                                  () => cabinet = currentCabinet - 1,
+                                ),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        Expanded(
+                          child: Text(
+                            'Шафа ${currentCabinet + 1} із $cabinetCount',
+                            textAlign: TextAlign.center,
+                            semanticsLabel:
+                                'Шафа ${currentCabinet + 1} із $cabinetCount',
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Наступна шафа',
+                          onPressed: currentCabinet + 1 >= cabinetCount
+                              ? null
+                              : () => setState(
+                                  () => cabinet = currentCabinet + 1,
+                                ),
+                          icon: const Icon(Icons.chevron_right),
+                        ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Pills<ReadingStatus?>(
-                  items: {
-                    null: 'усі',
-                    for (final value in ReadingStatus.values)
-                      value: value.label,
-                  },
-                  selected: status,
-                  onSelect: (value) => setState(() {
-                    status = value;
-                    cabinet = 0;
-                  }),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  key: ValueKey(
-                    'shelves-genre-$selectedGenre-${genreKeys.join('|')}',
-                  ),
-                  initialValue: selectedGenre,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Жанр'),
-                  items: [
-                    DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('Усі жанри · ${statusBooks.length}'),
-                    ),
-                    for (final key in genreKeys)
-                      DropdownMenuItem<String>(
-                        value: key,
-                        child: Text(
-                          '${genres[key]} · ${genreCounts[key] ?? 0}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() {
-                    genre = value;
-                    cabinet = 0;
-                  }),
-                ),
-                if (mode == 'корінці' && books.isNotEmpty)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        tooltip: 'Попередня шафа',
-                        onPressed: currentCabinet == 0
-                            ? null
-                            : () =>
-                                  setState(() => cabinet = currentCabinet - 1),
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Шафа ${currentCabinet + 1} із $cabinetCount',
-                          textAlign: TextAlign.center,
-                          semanticsLabel:
-                              'Шафа ${currentCabinet + 1} із $cabinetCount',
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Наступна шафа',
-                        onPressed: currentCabinet + 1 >= cabinetCount
-                            ? null
-                            : () =>
-                                  setState(() => cabinet = currentCabinet + 1),
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
