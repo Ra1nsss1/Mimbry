@@ -1029,7 +1029,7 @@ class _YearStatisticsPageState extends State<YearStatisticsPage> {
     // Окремий екран: без Scaffold тут не було б фону й кнопки «назад».
     return Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           children: [
             Row(
@@ -2063,7 +2063,7 @@ class _MonthPageState extends State<MonthPage> {
           BookRow(book, onTap: () => openPage(c, BookPage(book.id))),
       ],
     ];
-    final list = ListView(
+    final list = WideListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       children: [
         for (final child in children) ...[child, const SizedBox(height: 14)],
