@@ -16,6 +16,7 @@ import 'library_pages.dart';
 import 'reading_pages.dart';
 import 'account_page.dart';
 import 'friends_page.dart';
+import '../widgets/wide_layout.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({
@@ -887,7 +888,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ],
     );
 
-    return ListView(
+    return WideListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
         Row(
