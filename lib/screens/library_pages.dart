@@ -17,6 +17,7 @@ import 'reading_pages.dart';
 import 'isbn_lookup_page.dart';
 import '../widgets/wide_column.dart';
 import '../widgets/wide_layout.dart';
+import '../widgets/wide_fab.dart';
 
 class AddBookPage extends StatefulWidget {
   const AddBookPage({
@@ -2305,37 +2306,39 @@ class _EntriesPageState extends State<EntriesPage> {
 
     return Scaffold(
       bottomNavigationBar: widget.bottomBar?.call(c),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Додати запис',
-        backgroundColor: p.primary,
-        foregroundColor: p.onPrimary,
-        shape: const CircleBorder(),
-        onPressed: () async {
-          if (s.owned.isEmpty) {
-            message(c, 'Спочатку додай книгу');
-            return;
-          }
-          final id = await showDialog<String>(
-            context: c,
-            builder: (c) => SimpleDialog(
-              title: const Text('Обери книгу'),
-              children: [
-                for (final b in s.owned)
-                  SimpleDialogOption(
-                    onPressed: () => Navigator.pop(c, b.id),
-                    child: Text(b.title),
-                  ),
-              ],
-            ),
-          );
-          if (id != null && c.mounted) {
-            openPage(
-              c,
-              EntryEditor(bookId: id, kind: kind == 'усі' ? 'нотатки' : kind),
+      floatingActionButton: WideFab(
+        child: FloatingActionButton(
+          tooltip: 'Додати запис',
+          backgroundColor: p.primary,
+          foregroundColor: p.onPrimary,
+          shape: const CircleBorder(),
+          onPressed: () async {
+            if (s.owned.isEmpty) {
+              message(c, 'Спочатку додай книгу');
+              return;
+            }
+            final id = await showDialog<String>(
+              context: c,
+              builder: (c) => SimpleDialog(
+                title: const Text('Обери книгу'),
+                children: [
+                  for (final b in s.owned)
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.pop(c, b.id),
+                      child: Text(b.title),
+                    ),
+                ],
+              ),
             );
-          }
-        },
-        child: const Icon(Icons.add, size: 29),
+            if (id != null && c.mounted) {
+              openPage(
+                c,
+                EntryEditor(bookId: id, kind: kind == 'усі' ? 'нотатки' : kind),
+              );
+            }
+          },
+          child: const Icon(Icons.add, size: 29),
+        ),
       ),
       body: SafeArea(
         bottom: widget.bottomBar == null,
