@@ -9,6 +9,7 @@ import 'package:mimbry/widgets/wide_home.dart';
 import 'widget_test.dart' show loadFonts;
 
 import 'package:mimbry/widgets/pages_chart.dart';
+import 'package:mimbry/widgets/book_picker_card.dart';
 
 void main() {
   setUp(
@@ -45,6 +46,7 @@ void main() {
     expect(stamps.left, greaterThan(reading.right));
     expect(stamps.right - reading.left, lessThan(WideHome.maxWidth));
     expect(find.byType(PagesChart), findsOneWidget);
+    expect(find.byType(BookPickerCard), findsOneWidget);
     expect(fox(tester).width, closeTo(51 * 1.15 * 1.8, .1));
   });
 

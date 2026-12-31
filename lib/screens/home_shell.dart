@@ -17,6 +17,7 @@ import '../widgets/wide_sliver.dart';
 import '../widgets/wide_home.dart';
 import '../data/reading_days.dart';
 import '../widgets/pages_chart.dart';
+import '../widgets/book_picker_card.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -518,6 +519,10 @@ class HomePage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: queueBlock(left),
                 ),
+              ),
+              BookPickerCard(
+                books: queue,
+                onOpen: (book) => openBookPage(c, book.id),
               ),
             ],
             right: [
