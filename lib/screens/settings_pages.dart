@@ -18,6 +18,7 @@ import 'account_page.dart';
 import 'friends_page.dart';
 import '../widgets/wide_layout.dart';
 import '../widgets/centered_form.dart';
+import '../widgets/wide_fab.dart';
 
 class WelcomePage extends StatefulWidget {
   const WelcomePage({
@@ -1170,13 +1171,15 @@ class WishlistPage extends StatelessWidget {
     );
     return Scaffold(
       bottomNavigationBar: bottomBar?.call(c),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Додати бажану книгу',
-        shape: const CircleBorder(),
-        backgroundColor: p.primary,
-        foregroundColor: p.onPrimary,
-        onPressed: () => openPage(c, const AddBookPage(wishlist: true)),
-        child: const Icon(Icons.add, size: 29),
+      floatingActionButton: WideFab(
+        child: FloatingActionButton(
+          tooltip: 'Додати бажану книгу',
+          shape: const CircleBorder(),
+          backgroundColor: p.primary,
+          foregroundColor: p.onPrimary,
+          onPressed: () => openPage(c, const AddBookPage(wishlist: true)),
+          child: const Icon(Icons.add, size: 29),
+        ),
       ),
       body: SafeArea(
         bottom: bottomBar == null,
