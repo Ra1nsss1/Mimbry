@@ -2591,7 +2591,7 @@ class _CharactersPageState extends State<CharactersPage> {
       bottomNavigationBar: widget.bottomBar?.call(c),
       body: SafeArea(
         bottom: widget.bottomBar == null,
-        child: ListView(
+        child: WideListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           children: [
             Row(
